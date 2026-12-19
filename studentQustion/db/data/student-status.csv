@@ -1,0 +1,4 @@
+statusID;statusName;defalut;delFlag
+01;新規;X;false
+02;復習中;;false
+03;理解済み;;false

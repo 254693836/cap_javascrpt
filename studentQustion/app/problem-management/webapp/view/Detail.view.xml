@@ -1,0 +1,19 @@
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" controllerName="student.problem.controller.Detail">
+ <Page title="問題明細・復習" showNavButton="true" navButtonPress=".onBack">
+  <content><VBox class="studentContent" width="100%">
+    <HBox alignItems="Center" wrap="Wrap"><ObjectNumber number="{/item/reviewCnt}" unit="回" emphasized="true"/><Text text="{/item/studyHistory}" class="sapUiSmallMarginBegin"/><Text text="{path:'/item/createDate', formatter:'.formatCreateDate'}" class="sapUiSmallMarginBegin" visible="{= !!%{/item/createDate} }"/><Text text="{path:'/item/lastStudy', formatter:'.formatLastStudy'}" class="sapUiSmallMarginBegin" visible="{= !!%{/item/lastStudy} }"/></HBox>
+    <Image src="{/problemSrc}" visible="{= !!%{/problemSrc} }" densityAware="false" decorative="false" alt="問題画像" width="100%" class="studentImage" press=".onProblemZoom"/>
+    <FlexBox wrap="Wrap" alignItems="Center" class="studentActions sapUiSmallMarginTop">
+      <Button text="&lt;&lt;" tooltip="前へ" press=".onPrevious" enabled="{= %{/loaded} &amp;&amp; %{/hasPrevious} }"/>
+      <FlexBox wrap="Wrap" items="{/statuses}" class="statusChoices"><ToggleButton text="{statusName}" pressed="{= %{statusID} === %{/item/status} }" press=".onStatus" enabled="{/loaded}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/></FlexBox>
+      <Button text="&gt;&gt;" tooltip="次へ" press=".onNext" enabled="{= %{/loaded} &amp;&amp; %{/hasNext} }"/>
+      <Button text="更新" press=".onUpdate" enabled="{/loaded}"/>
+    </FlexBox>
+    <FlexBox wrap="Wrap" items="{/choices}"><ToggleButton text="{label}" pressed="{= %{kind} === 'user' ? %{userID} === %{/item/userID} : %{kind} === 'course' ? %{courseID} === %{/item/courseID} : %{kind} === 'category' ? %{categoryID} === %{/item/categoryID} : %{categoryID2} === %{/item/categoryID2} }" press=".onChoice" enabled="{/loaded}" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/></FlexBox>
+    <TextArea value="{/item/commTxt}" liveChange=".onComment" width="100%" rows="3" maxLength="10000" enabled="{/loaded}"/>
+    <Text text="回答画像は登録されていません。" visible="{= %{/loaded} &amp;&amp; !%{/item/hasAnswer} }" class="sapUiSmallMarginTop"/>
+    <Image src="{/answerSrc}" visible="{= !!%{/answerSrc} }" densityAware="false" decorative="false" alt="回答画像" width="100%" class="studentImage sapUiSmallMarginTop" press=".onAnswerZoom"/>
+    <HBox class="sapUiSmallMarginTop"><Button text="問題更新" press=".onProblemImageUpdate" enabled="{/loaded}" class="sapUiTinyMarginEnd"/><Button text="回答更新" press=".onAnswerImageUpdate" enabled="{/loaded}"/></HBox>
+  </VBox></content>
+ </Page>
+</mvc:View>

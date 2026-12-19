@@ -1,0 +1,26 @@
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" controllerName="student.problem.controller.List">
+ <Page title="学生課題記録システム">
+  <headerContent><Button text="新規登録" icon="sap-icon://add" type="Emphasized" press=".onRegister"/></headerContent>
+  <content><VBox class="studentContent" width="100%">
+   <FlexBox wrap="Wrap" class="studentFilter">
+    <VBox><Label text="ユーザー"/><FlexBox wrap="Wrap" items="{/users}"><ToggleButton text="{userName}" pressed="{= %{userID} === %{/filter/userID} }" press=".onUser" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/></FlexBox></VBox>
+    <VBox><Label text="科目"/><Select width="100%" selectedKey="{/filter/courseID}" change=".onCourse" items="{/courses}" forceSelection="false"><core:Item key="{courseID}" text="{courseName}"/></Select></VBox>
+    <VBox><Label text="分類"/><Select width="100%" selectedKey="{/filter/categoryID}" items="{/categories}" forceSelection="false"><core:Item key="{categoryID}" text="{categoryName}"/></Select></VBox>
+    <VBox><Label text="分類2"/><Select width="100%" selectedKey="{/filter/categoryID2}" items="{/categories2}" forceSelection="false"><core:Item key="{categoryID2}" text="{categoryName}"/></Select></VBox>
+    <VBox><Label text="説明"/><Input value="{/filter/commTxt}" placeholder="部分一致" submit=".onSearch"/></VBox>
+    <VBox><Label text="ステータス"/><Select width="100%" selectedKey="{/filter/status}" items="{/statuses}" forceSelection="false"><core:Item key="{statusID}" text="{statusName}"/></Select></VBox>
+    <VBox><Label text="復習回数"/><HBox><Select width="5rem" selectedKey="{/filter/operator}"><core:Item key="eq" text="一致"/><core:Item key="ge" text="以上"/><core:Item key="le" text="以下"/></Select><Input type="Number" value="{/filter/reviewCnt}" width="100%" placeholder="回数" submit=".onSearch"/></HBox></VBox>
+    <VBox><Label text="登録日付（以前）"/><DatePicker value="{/filter/createDate}" valueFormat="yyyy-MM-dd" displayFormat="yyyy/MM/dd" placeholder="日付を選択"/></VBox>
+    <VBox><Label text="最後復習（以前）"/><DatePicker value="{/filter/lastStudy}" valueFormat="yyyy-MM-dd" displayFormat="yyyy/MM/dd" placeholder="日付を選択"/></VBox>
+    <VBox><Label text="並び順"/><HBox><Select selectedKey="{/filter/sort}" width="100%" change=".onSearch"><core:Item key="courseName" text="科目"/><core:Item key="categoryName" text="分類"/><core:Item key="commTxt" text="説明"/><core:Item key="statusName" text="ステータス"/><core:Item key="reviewCnt" text="復習回数"/></Select><ToggleButton icon="sap-icon://sort-descending" tooltip="降順" pressed="{/filter/descending}" press=".onSearch"/></HBox></VBox>
+   </FlexBox>
+   <HBox class="studentActions" justifyContent="End" alignItems="Center" wrap="Wrap"><Text text="{= '検索結果：' + %{/rows}.length + '件' }"/><Button text="クリア" press=".onClear"/><Button text="検索" icon="sap-icon://search" type="Emphasized" press=".onSearch"/></HBox>
+   <Table items="{/rows}" growing="true" growingThreshold="30" noDataText="条件に一致する問題はありません。" class="studentList">
+    <columns>
+     <Column><Text text="科目"/></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="分類"/></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="ステータス"/></Column><Column hAlign="End"><Text text="復習回数"/></Column><Column hAlign="End"><Text text="登録後"/></Column><Column hAlign="End"><Text text="復習後"/></Column>
+    </columns>
+    <items><ColumnListItem type="Navigation" press=".onOpen"><cells><Text text="{courseName}"/><Text text="{categoryName}"/><ObjectStatus text="{statusName}" state="{= %{status} === '03' ? 'Success' : %{status} === '02' ? 'Warning' : 'None' }"/><ObjectNumber number="{reviewCnt}" unit="回"/><Text text="{path:'createDate',formatter:'.formatElapsedDays'}"/><Text text="{path:'lastStudy',formatter:'.formatElapsedDays'}"/></cells></ColumnListItem></items>
+   </Table>
+  </VBox></content>
+ </Page>
+</mvc:View>

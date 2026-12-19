@@ -1,0 +1,5 @@
+courseID;courseName;defalut;delFlag
+01;国語;X;false
+02;算数;;false
+03;理科;;false
+04;社会;;false

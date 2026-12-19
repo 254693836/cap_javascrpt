@@ -1,0 +1,14 @@
+courseID;categoryID;categoryName;defalut;delFlag
+01;01;漢字;X;false
+01;02;読解;;false
+02;01;計算;X;false
+02;02;速さ;;false
+02;03;平面図形;;false
+02;04;立体図形;;false
+03;01;生物;X;false
+03;02;化学;;false
+03;03;物理;;false
+03;04;地学;;false
+04;01;地理;X;false
+04;02;歴史;;false
+04;03;公民;;false

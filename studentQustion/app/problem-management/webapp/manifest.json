@@ -1,0 +1,15 @@
+{
+ "_version": "1.65.0",
+ "sap.app": {"id":"student.problem","type":"application","title":"学生課題記録システム","applicationVersion":{"version":"1.0.0"}},
+ "sap.ui": {"technology":"UI5","deviceTypes":{"desktop":true,"tablet":true,"phone":true}},
+ "sap.ui5": {
+   "rootView":{"viewName":"student.problem.view.App","type":"XML","id":"root","async":true},
+   "dependencies":{"minUI5Version":"1.136.0","libs":{"sap.ui.core":{},"sap.m":{}}},
+   "resources":{"css":[{"uri":"css/style.css"}]},
+   "routing":{
+     "config":{"routerClass":"sap.m.routing.Router","type":"View","viewType":"XML","path":"student.problem.view","controlId":"app","controlAggregation":"pages","async":true},
+     "routes":[{"name":"list","pattern":"","target":"list"},{"name":"register","pattern":"register","target":"register"},{"name":"detail","pattern":"problem/{id}","target":"detail"}],
+     "targets":{"list":{"name":"List","id":"list"},"register":{"name":"Register","id":"register"},"detail":{"name":"Detail","id":"detail"}}
+   }
+ }
+}

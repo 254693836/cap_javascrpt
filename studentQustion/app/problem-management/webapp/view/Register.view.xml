@@ -1,0 +1,22 @@
+<mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" controllerName="student.problem.controller.Register">
+ <Page title="問題登録" showNavButton="true" navButtonPress=".onBack">
+  <content><VBox class="studentContent" width="100%">
+    <FlexBox wrap="Wrap" items="{/users}" class="courseButtons"><ToggleButton text="{userName}" pressed="{= %{userID} === %{/userID} }" press=".onUser" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/></FlexBox>
+    <FlexBox wrap="Wrap" items="{/courses}" class="courseButtons"><ToggleButton text="{courseName}" pressed="{= %{courseID} === %{/courseID} }" press=".onCourse" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/></FlexBox>
+    <FlexBox wrap="Wrap" items="{/categories}" class="courseButtons"><ToggleButton text="{categoryName}" pressed="{= %{categoryID} === %{/categoryID} }" press=".onCategory" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/></FlexBox>
+    <FlexBox wrap="Wrap" items="{/categories2}" class="courseButtons"><ToggleButton text="{categoryName}" pressed="{= %{categoryID2} === %{/categoryID2} }" press=".onCategory2" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/></FlexBox>
+    <TextArea id="regComment" value="{/commTxt}" width="100%" rows="3" maxLength="10000" placeholder="例：速さの文章題、解き直したい問題"/>
+    <FlexBox wrap="Wrap" justifyContent="SpaceBetween">
+      <VBox width="48%"><Button text="問題撮影" icon="sap-icon://camera" width="100%" type="Emphasized" press=".onProblemCamera"/><Button text="問題画像を選択" width="100%" press=".onProblemFile"/></VBox>
+      <VBox width="48%"><Button text="回答撮影" icon="sap-icon://camera" width="100%" type="Emphasized" press=".onAnswerCamera"/><Button text="回答画像を選択" width="100%" press=".onAnswerFile"/></VBox>
+    </FlexBox>
+    <Button text="登録" icon="sap-icon://save" type="Accept" width="100%" press=".onSave" class="sapUiSmallMarginTop"/>
+    <Title text="問題画像プレビュー（必須）" level="H4" class="sapUiMediumMarginTop"/>
+    <Text text="画像がまだありません" visible="{= !%{/problemPreview} }"/>
+    <Image src="{/problemPreview}" visible="{= !!%{/problemPreview} }" width="100%" densityAware="false" decorative="false" alt="問題画像" press=".onProblemZoom" class="studentImage"/>
+    <Title text="回答画像プレビュー（任意）" level="H4" class="sapUiMediumMarginTop"/>
+    <Text text="画像がまだありません" visible="{= !%{/answerPreview} }"/>
+    <Image src="{/answerPreview}" visible="{= !!%{/answerPreview} }" width="100%" densityAware="false" decorative="false" alt="回答画像" press=".onAnswerZoom" class="studentImage"/>
+  </VBox></content>
+ </Page>
+</mvc:View>

@@ -1,0 +1,67 @@
+sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel"], function(Base,api,JSONModel) {
+  "use strict";
+  const blank=(initial=true)=>({userID:"",courseID:"",categoryID:"",categoryID2:"",commTxt:"",status:"",operator:initial?"le":"eq",reviewCnt:"",createDate:"",lastStudy:"",sort:"courseName",descending:false});
+  return Base.extend("student.problem.controller.List", {
+    formatElapsedDays:function(value){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(value||""))return "—";
+      const parts=value.split("-").map(Number),then=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
+      if(then.getUTCFullYear()!==parts[0]||then.getUTCMonth()!==parts[1]-1||then.getUTCDate()!==parts[2])return "—";
+      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      const [y,m,d]=today.split('-').map(Number);
+      return Math.round((Date.UTC(y,m-1,d)-then.getTime())/86400000)+"日";
+    },
+    onInit:function(){
+      this.getView().setModel(new JSONModel({users:[],courses:[],categories:[],categories2:[],statuses:[],rows:[],filter:blank()}));
+      this.defaultUserApplied=false;
+      this.router().getRoute("list").attachPatternMatched(this.load,this);
+    },
+    load:async function(){
+      const m=this.model();
+      try{this.busy(true); const [users,courses,statuses,categories2]=await Promise.all([api.users(),api.courses(),api.statuses(),api.categories2()]); m.setSizeLimit(100000);
+        m.setProperty("/users",users);
+        if(!this.defaultUserApplied){m.setProperty("/filter/userID",users.find(x=>x.defalut==='X')?.userID||"");this.defaultUserApplied=true;}
+        m.setProperty("/categories2",[{categoryID2:"",categoryName:"すべて"},...categories2]);
+        m.setProperty("/courses",[{courseID:"",courseName:"すべて"},...courses]); m.setProperty("/statuses",[{statusID:"",statusName:"すべて"},...statuses]);
+        await this.loadCategories(); await this.search();
+      }catch(e){this.error(e);}finally{this.busy(false);}
+    },
+    loadCategories:async function(){
+      const m=this.model(), id=m.getProperty("/filter/courseID");
+      // Without a subject, category IDs may overlap; prompt to select a subject.
+      const list=id?await api.categories(id):[];
+      m.setProperty("/categories",[{categoryID:"",categoryName:id?"すべて":"科目を選択"},...list]);
+    },
+    onCourse:async function(){
+      this.model().setProperty("/filter/categoryID","");
+      try{this.busy(true);await this.loadCategories();}catch(e){this.error(e);}finally{this.busy(false);}
+    },
+    onUser:async function(event){
+      const source=event.getSource();source.setPressed(true);
+      this.model().setProperty("/filter/userID",source.getBindingContext().getProperty("userID"));
+      await this.onSearch();
+    },
+    search:async function(){
+      const m=this.model(), f=m.getProperty("/filter"), filters=[];
+      for(const field of ["userID","courseID","categoryID","categoryID2","status"]) if(f[field]) filters.push(field+" eq "+api.quote(f[field]));
+      if(f.commTxt.trim()) filters.push("contains(commTxt,"+api.quote(f.commTxt.trim())+")");
+      for(const field of ["createDate","lastStudy"]) if(f[field]) {
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(f[field])) throw new Error("日付を正しく入力してください。");
+        filters.push(field+" le "+f[field]);
+      }
+      if(String(f.reviewCnt)!==""){
+        const n=Number(f.reviewCnt); if(!Number.isSafeInteger(n)||n<0||n>2147483647) throw new Error("復習回数は0以上の整数で入力してください。");
+        filters.push("reviewCnt "+f.operator+" "+n);
+      }
+      const rows=await api.collection("Problems",{"$orderby":f.sort+(f.descending?" desc":" asc")+",problemID",...(filters.length?{"$filter":filters.join(" and ")}:{})});
+      m.setProperty("/rows",rows);
+    },
+    onSearch:async function(){try{this.busy(true);await this.search();}catch(e){this.error(e);}finally{this.busy(false);}},
+    onClear:async function(){this.model().setProperty("/filter",blank(false)); await this.onCourse(); await this.onSearch();},
+    onRegister:function(){this.router().navTo("register");},
+    onOpen:function(event){
+      const id=event.getSource().getBindingContext().getProperty("problemID");
+      this.getOwnerComponent().getModel("session").setProperty("/reviewOrder",this.model().getProperty("/rows").map(x=>x.problemID));
+      this.router().navTo("detail",{id});
+    }
+  });
+});
