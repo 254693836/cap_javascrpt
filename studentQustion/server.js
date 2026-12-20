@@ -6,7 +6,12 @@ cds.on('bootstrap', app => {
   const adminRoot = path.join(__dirname, 'app', 'admin');
   app.use('/admin-master', express.static(adminRoot));
   app.get(/^\/\$fiori-preview\/AdminService\/(Users|Courses|Categories|Categories2|Statuses)\/?$/, (req, res) => res.sendFile(path.join(adminRoot, 'index.html')));
-  app.use('/student', express.static(path.join(__dirname,'dist'), { index: 'index.html' }));
+  app.use('/student', express.static(path.join(__dirname,'dist'), {
+    index: 'index.html',
+    setHeaders(res, file) {
+      if (path.basename(file) === 'service-worker.js') res.set('Cache-Control', 'no-cache');
+    }
+  }));
 });
 cds.on('served', async () => {
   const db = await cds.connect.to('db');

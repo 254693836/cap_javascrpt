@@ -54,6 +54,13 @@ function form(courseID='02',categoryID='02',answer=true,buffer=png){
 }
 const o='/odata/v4/student/';
 async function act(name,payload){return json(o+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}
+test('PWAの画面・設定・アイコンを配信する',async()=>{
+  const page=await (await fetch(base+'/student/')).text();assert.match(page,/pwa\.webmanifest/);assert.match(page,/pwa-register\.js/);
+  const manifest=await json('/student/pwa.webmanifest');assert.equal(manifest.start_url,'/student/');assert.equal(manifest.scope,'/student/');assert.equal(manifest.display,'standalone');
+  for(const icon of manifest.icons){const response=await fetch(base+'/student/'+icon.src);assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/^image\/png/);}
+  const worker=await fetch(base+'/student/service-worker.js');assert.equal(worker.status,200);assert.match(worker.headers.get('cache-control'),/no-cache/);assert.match(await worker.text(),/offline\.html/);
+  assert.equal((await fetch(base+'/student/offline.html')).status,200);
+});
 test('マスタ・写真登録・検索・明細・復習加算・更新・回答画像・不正登録拒否',async()=>{
   const courses=await json(o+'Courses');assert.equal(courses.value.length,4);
   const users=await json(o+'Users');assert.equal(users.value.find(x=>x.defalut==='X').userID,'A');assert.equal(users.value.find(x=>x.userID==='B').userName,'Bさん');

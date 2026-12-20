@@ -33,6 +33,8 @@ npm start
 次回からは start.cmd または npm start だけで起動する。
 
 PCのブラウザで http://localhost:4004/student/ を開く。
+
+学生課題画面はPWAに対応している。HTTPSで開いた場合は、ブラウザーのメニューからホーム画面への追加やアプリのインストールができる。iPhoneではSafariの共有メニューから「ホーム画面に追加」を選ぶ。PC上のlocalhostも利用可能。携帯からのLAN内HTTPアドレスではサービスワーカーを利用できないため、PWAの機能には携帯が信頼するHTTPS環境が必要。接続できない場合は案内画面を表示し、問題の閲覧・登録・更新はサーバーへの接続が必要となる。
 CAP標準のサービスは http://localhost:4004/odata/v4/student/ から確認できる。
 
 ## iPhone・iPad・タブレットで利用する

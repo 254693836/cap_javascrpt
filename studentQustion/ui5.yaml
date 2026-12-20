@@ -2,6 +2,11 @@ specVersion: "4.0"
 metadata:
   name: student.problem
 type: application
+builder:
+  componentPreload:
+    excludes:
+      - student/problem/service-worker.js
+      - student/problem/pwa-register.js
 resources:
   configuration:
     paths:

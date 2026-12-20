@@ -503,6 +503,8 @@ CAPのサービス定義およびJavaScriptによるサービス実装を作成�
 
 通常のODataサービスは `/odata/v4/student/`、管理用サービスは `/odata/v4/admin/`。問題の登録は画像を含む `POST /api/problems`、画像取得は `GET /api/problems/{problemID}/image/{problem|answer}` を使用する。通常画面ではステータス選択時に `updateProblem`、「更新」ボタンで `updateProblemDetails` アクションを実行する。
 
+学生課題画面 `/student/` はPWAとしてホーム画面に追加できる。Webアプリマニフェスト、アプリアイコン、サービスワーカーを提供する。サービスワーカーは接続できない場合の案内画面のみを保存し、問題・画像・APIレスポンスは保存しない。問題の閲覧・登録・更新にはサーバー接続が必要。サービスワーカーの動作にはHTTPS（または同じ端末のlocalhost）が必要で、LAN内のHTTPアドレスでは利用できない。
+
 通常のCRUD処理は、可能な限りCAPの標準機能を利用する。
 
 画像アップロードや復習回数加算などの独自処理については、JavaScriptで実装する。
