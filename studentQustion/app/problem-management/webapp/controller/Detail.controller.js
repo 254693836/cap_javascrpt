@@ -1,4 +1,4 @@
-sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/MessageToast"], function(Base,api,JSONModel,MessageToast) {
+sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/MessageToast","../model/imageEditor"], function(Base,api,JSONModel,MessageToast,editImage) {
   "use strict";
   function formatDate(value,prefix){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(value || ""))return "";
@@ -83,9 +83,10 @@ sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/Mess
       input.type="file";input.accept="image/jpeg,image/png";input.style.display="none";document.body.appendChild(input);
       input.addEventListener("cancel",()=>input.remove(),{once:true});
       input.addEventListener("change",async()=>{
-        const file=input.files?.[0];input.remove();if(!file)return;
+        let file=input.files?.[0];input.remove();if(!file)return;
         if(file.size>10*1024*1024)return this.error(new Error("画像は10MBまでです。"));
         if(file.type&&!['image/jpeg','image/png'].includes(file.type)&&!/\.(jpe?g|png)$/i.test(file.name))return this.error(new Error("JPEGまたはPNG形式の画像を選択してください。"));
+        try{file=await editImage(file);}catch(e){this.error(e);return;}if(!file||this.model().getProperty("/item/problemID")!==id)return;
         const form=new FormData();form.append("image",file);
         try{this.busy(true);await api.updateImage(id,kind,form);if(this.model().getProperty("/item/problemID")!==id)return;
           const m=this.model();m.setProperty('/'+kind+'Src',api.image(id,kind)+'?v='+Date.now());if(kind==='answer')m.setProperty('/item/hasAnswer',true);MessageToast.show("画像を更新しました。");

@@ -1,4 +1,4 @@
-sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/MessageToast"], function(Base, api, JSONModel, MessageToast) {
+sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/MessageToast","../model/imageEditor"], function(Base, api, JSONModel, MessageToast, editImage) {
   "use strict";
   return Base.extend("student.problem.controller.Register", {
     onInit: function() {
@@ -51,13 +51,15 @@ sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/Mess
       input.style.display = "none"; document.body.appendChild(input);
       const remove = () => input.remove();
       input.addEventListener("cancel",remove,{once:true});
-      input.addEventListener("change", () => {
-        const file = input.files?.[0]; remove(); if (!file) return;
+      input.addEventListener("change", async () => {
+        let file = input.files?.[0]; remove(); if (!file) return;
         if (file.size > 10 * 1024 * 1024) return this.error(new Error("画像は10MBまでです。"));
         if (file.type && !["image/jpeg","image/png"].includes(file.type) && !/\.(jpe?g|png)$/i.test(file.name)) {
           const extension = /\.([a-zA-Z0-9]{1,10})$/.exec(file.name)?.[0] || "不明";
           return this.error(new Error("選択された写真の拡張子: " + extension + "。JPEGまたはPNG形式の画像を選択してください。"));
         }
+        try { file=await editImage(file); } catch(error) { return this.error(error); }
+        if (!file) return;
         const old = this.model().getProperty("/"+kind+"Preview");
         if (old) URL.revokeObjectURL(old);
         this.files[kind] = file;
