@@ -5,6 +5,7 @@ const multer = require('multer');
 const { randomUUID } = require('node:crypto');
 const { SELECT, INSERT, UPDATE } = cds.ql;
 const { fail, problemId, todayJapan, validate } = require('./validation');
+const { schedule } = require('./review-schedule');
 const ROOT = path.resolve(process.env.STUDENT_UPLOAD_DIR || path.join(__dirname, '..', 'uploads'));
 const MAX = 10 * 1024 * 1024;
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX, files: 2, fields: 5, fieldSize: 50000, parts: 7 } });
@@ -32,6 +33,7 @@ function attach(app) {
       let problemID;
       await cds.tx(async tx => {
         await validate(tx, { userID, courseID, categoryID, categoryID2, commTxt });
+        const today=todayJapan(), next=await schedule(tx,courseID,1,today,true);
         if (!/^\d{2}$/.test(courseID) || !/^\d{2}$/.test(categoryID)) fail('採番には2桁の科目IDと分類IDが必要です。');
         await tx.run('CREATE TABLE IF NOT EXISTS student_problemSequence (courseID TEXT NOT NULL, categoryID TEXT NOT NULL, lastNumber INTEGER NOT NULL, PRIMARY KEY (courseID, categoryID))');
         await tx.run('INSERT INTO student_problemSequence (courseID, categoryID, lastNumber) VALUES (?, ?, 1) ON CONFLICT (courseID, categoryID) DO UPDATE SET lastNumber = lastNumber + 1', [courseID, categoryID]);
@@ -50,7 +52,7 @@ function attach(app) {
           files.push(dest);
           try { await handle.writeFile(file.buffer); } finally { await handle.close(); }
         }
-        await tx.run(INSERT.into(cds.entities('student').problemLst).entries({ problemID,userID:userID || null,courseID,categoryID,categoryID2:categoryID2 || null,commTxt,problemPath,answerPath,reviewCnt:0,status:'01',createDate:todayJapan(),studyHistory:'-' }));
+        await tx.run(INSERT.into(cds.entities('student').problemLst).entries({ problemID,userID:userID || null,courseID,categoryID,categoryID2:categoryID2 || null,commTxt,problemPath,answerPath,reviewCnt:0,status:'01',createDate:today,studyHistory:'-',reviewRound:next.reviewRound,reviewStartDate:next.reviewStartDate,reviewStandardDate:next.reviewStandardDate }));
       });
       committed = true;
       res.status(201).json({ problemID });

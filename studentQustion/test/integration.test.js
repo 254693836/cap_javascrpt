@@ -23,14 +23,15 @@ before(async () => {
     for(const view of views) oldDb.exec('DROP VIEW "'+view.name.replace(/"/g,'""')+'"');
     oldDb.exec('DROP TABLE student_reviewHistory');
     oldDb.exec('DROP TABLE student_reviewHistorySequence');
-    for(const name of ['createDate','lastStudy','studyHistory','categoryID2','userID']) oldDb.exec('ALTER TABLE student_problemLst DROP COLUMN '+name);
+    oldDb.exec('DROP TABLE student_reviewRule');
+    for(const name of ['createDate','lastStudy','studyHistory','categoryID2','userID','reviewRound','reviewStartDate','reviewStandardDate']) oldDb.exec('ALTER TABLE student_problemLst DROP COLUMN '+name);
     oldDb.exec('ALTER TABLE student_course DROP COLUMN defalut');
     oldDb.exec('ALTER TABLE student_category DROP COLUMN defalut');
     oldDb.exec('ALTER TABLE student_status DROP COLUMN defalut');
     oldDb.exec('DROP TABLE student_category2');
     oldDb.exec('DROP TABLE student_User');
     for(const view of views.filter(view => !view.name.startsWith('AdminService_') && view.name !== 'ProblemService_Categories2' && view.name !== 'ProblemService_Users')) {
-      const sql=view.sql.replace(/^\s*problemLst_0\.(createDate|lastStudy|studyHistory|categoryID2|userID),\s*$/gm,'').replace(/^\s*(course_0|category_0|status_0)\.defalut,\s*$/gm,'');
+      const sql=view.sql.replace(/^\s*problemLst_0\.(createDate|lastStudy|studyHistory|categoryID2|userID|reviewRound|reviewStartDate|reviewStandardDate),\s*$/gm,'').replace(/^\s*(course_0|category_0|status_0)\.defalut,\s*$/gm,'');
       oldDb.exec(sql);
     }
     oldDb.prepare('INSERT INTO student_problemLst (problemID,courseID,categoryID,problemPath,reviewCnt,status) VALUES (?,?,?,?,?,?)').run('e1a78463-bae3-4e3e-9d9a-4fc86f970e11','01','01','problems/e1a78463-bae3-4e3e-9d9a-4fc86f970e11.png',0,'01');
@@ -70,6 +71,8 @@ test('マスタ・写真登録・検索・明細・復習加算・更新・回�
   const detail=await json(o+"Problems('"+id+"')");assert.equal(detail.courseName,'算数');assert.equal(detail.categoryName,'速さ');assert.equal(detail.reviewCnt,0);assert.equal(detail.hasAnswer,true);
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   assert.equal(detail.createDate,today);assert.equal(detail.lastStudy,null);assert.equal(detail.studyHistory,'-');assert.equal(detail.categoryID2,'01');assert.equal(detail.userID,'A');
+  const plusDays=n=>{const d=new Date(today+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  assert.equal(detail.reviewRound,1);assert.equal(detail.reviewStartDate,plusDays(1));assert.equal(detail.reviewStandardDate,plusDays(1));
   const found=await json(o+'Problems?$filter='+encodeURIComponent("contains(commTxt,'速さ') and reviewCnt eq 0")+'&$orderby=courseName,problemID');assert.equal(found.value.length,1);
   for(const kind of ['problem','answer']){const r=await fetch(base+'/api/problems/'+id+'/image/'+kind);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/png');assert.deepEqual(Buffer.from(await r.arrayBuffer()),png);}
   const adminPhotos=await json("/odata/v4/admin/Problems('"+id+"')?$select=problemID,problemImageUrl,answerImageUrl");
@@ -77,7 +80,7 @@ test('マスタ・写真登録・検索・明細・復習加算・更新・回�
   for(const url of [adminPhotos.problemImageUrl,adminPhotos.answerImageUrl]) assert.equal((await fetch(base+url)).status,200);
   assert.equal((await json(o+"Problems('"+id+"')")).reviewCnt,0);
   assert.equal((await json(o+"Problems('"+id+"')")).reviewCnt,0);
-  assert.equal((await act('updateProblem',{problemID:id,courseID:'03',categoryID:'01',commTxt:'更新済み',status:'03'})).value,true);
+  assert.equal((await act('updateProblem',{problemID:id,courseID:'03',categoryID:'01',commTxt:'更新済み',status:'03'})).success,true);
   const updated=await json(o+"Problems('"+id+"')");assert.equal(updated.courseName,'理科');assert.equal(updated.categoryName,'生物');assert.equal(updated.statusName,'理解済み');assert.equal(updated.reviewCnt,1);assert.equal(updated.lastStudy,today);assert.equal(updated.studyHistory,'-★');
   await act('updateProblemDetails',{problemID:id,userID:'A',courseID:'03',categoryID:'01',categoryID2:'02',commTxt:'説明のみ更新'});
   const detailsOnly=await json(o+"Problems('"+id+"')");
@@ -130,15 +133,49 @@ test('マスタ・写真登録・検索・明細・復習加算・更新・回�
   const concurrent=await Promise.all(Array.from({length:3},()=>json('/api/problems',{method:'POST',body:form('02','02',false)})));
   assert.deepEqual(concurrent.map(x=>x.problemID).sort(),['0202000003','0202000004','0202000005']);
 });
+test('復習ルールに従い開始日前・理解済み・復習中・完了を処理する',async()=>{
+  const id='0202000003',admin='/odata/v4/admin/';
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const plus=n=>{const d=new Date(today+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  const patch=async body=>fetch(base+admin+`Problems('${id}')`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const update=status=>act('updateProblem',{problemID:id,userID:'A',courseID:'02',categoryID:'02',categoryID2:'01',commTxt:'復習テスト',status});
+  const get=()=>json(o+`Problems('${id}')`);
+  const rules=(await json(admin+'ReviewRules')).value;assert.equal(rules.length,20);
+  for(const courseID of ['01','02','03','04']) assert.deepEqual(rules.filter(rule=>rule.courseID===courseID).sort((a,b)=>a.reviewRound-b.reviewRound).map(rule=>[rule.startDays,rule.standardDays]),[[1,1],[2,3],[4,7],[7,15],[15,30]]);
+  const rulePage=await fetch(base+'/$fiori-preview/AdminService/ReviewRules');assert.equal(rulePage.status,200);assert.match(rulePage.headers.get('cache-control'),/no-cache/);assert.match(await rulePage.text(),/admin-master\/master\.js/);
+  assert.match((await fetch(base+'/admin-master/master.js')).headers.get('cache-control'),/no-cache/);
+  const extra={courseID:'02',reviewRound:6,startDays:16,standardDays:31};
+  assert.equal((await fetch(base+admin+'ReviewRules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(extra)})).status,201);
+  const extraKey="ReviewRules(courseID='02',reviewRound=6)";
+  assert.equal((await fetch(base+admin+extraKey,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({startDays:17})})).status,200);
+  assert.equal((await json(admin+extraKey)).startDays,17);
+  assert.equal((await fetch(base+admin+extraKey,{method:'DELETE'})).status,204);
+  await patch({reviewRound:1,reviewStartDate:plus(1),reviewStandardDate:plus(1)});
+  await update('03');let row=await get();assert.equal(row.reviewRound,1);assert.equal(row.reviewStartDate,plus(1));
+  await patch({reviewStartDate:today});await update('03');row=await get();assert.equal(row.reviewRound,2);assert.equal(row.reviewStartDate,plus(2));assert.equal(row.reviewStandardDate,plus(3));
+  await update('02');row=await get();assert.equal(row.reviewRound,1);assert.equal(row.reviewStartDate,plus(1));assert.equal(row.reviewStandardDate,plus(1));
+  await patch({reviewRound:3,reviewStartDate:null,reviewStandardDate:null});await update('02');row=await get();assert.equal(row.reviewRound,1);assert.equal(row.reviewStartDate,plus(1));assert.equal(row.reviewStandardDate,plus(1));
+  const ruleKey="ReviewRules(courseID='02',reviewRound=1)";
+  assert.equal((await fetch(base+admin+ruleKey,{method:'DELETE'})).status,204);
+  assert.equal((await fetch(base+'/api/problems',{method:'POST',body:form()})).status,400);
+  await patch({reviewStartDate:plus(1)});const beforeMissing=await get();
+  const failed=await fetch(base+o+'updateProblem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({problemID:id,userID:'A',courseID:'02',categoryID:'02',categoryID2:'01',commTxt:'失敗',status:'02'})});assert.equal(failed.status,400);
+  const afterMissing=await get();for(const field of ['reviewRound','reviewCnt','lastStudy','studyHistory','status','commTxt'])assert.equal(afterMissing[field],beforeMissing[field],field);
+  assert.equal((await fetch(base+admin+'ReviewRules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({courseID:'02',reviewRound:1,startDays:1,standardDays:1})})).status,201);
+  await patch({reviewRound:5,reviewStartDate:today});const result=await update('03');row=await get();assert.equal(result.reviewCompleted,true);assert.equal(row.reviewRound,6);assert.equal(row.reviewStartDate,'9999-12-31');assert.equal(row.reviewStandardDate,'9999-12-31');
+  assert.equal((await json(o+'Problems?$filter='+encodeURIComponent('reviewStandardDate le '+today))).value.some(item=>item.problemID===id),false);
+  await update('02');row=await get();assert.equal(row.reviewRound,1);assert.equal(row.reviewStartDate,plus(1));assert.equal(row.reviewStandardDate,plus(1));
+});
 test('既存UUIDの問題を参照・更新・画像取得できる',async()=>{
   const id='e1a78463-bae3-4e3e-9d9a-4fc86f970e11';
   await fs.writeFile(path.join(tmp,'uploads','problems',id+'.png'),png);
   assert.equal((await json(o+"Problems('"+id+"')")).problemID,id);
   assert.equal((await json(o+"Problems('"+id+"')")).createDate,null);
+  assert.equal((await json(o+"Problems('"+id+"')")).reviewRound,1);assert.equal((await json(o+"Problems('"+id+"')")).reviewStartDate,null);
   assert.equal((await json(o+"Problems('"+id+"')")).categoryID2,null);
   assert.equal((await json(o+"Problems('"+id+"')")).userID,null);
   assert.equal((await json(o+"Problems('"+id+"')")).studyHistory,'-');
-  assert.equal((await act('updateProblem',{problemID:id,courseID:'01',categoryID:'01',commTxt:'既存',status:'01'})).value,true);
+  assert.equal((await act('updateProblem',{problemID:id,courseID:'01',categoryID:'01',commTxt:'既存',status:'01'})).success,true);
   assert.equal((await json(o+"Problems('"+id+"')")).reviewCnt,1);
   assert.equal((await fetch(base+'/api/problems/'+id+'/image/problem')).status,200);
 });
@@ -203,6 +240,12 @@ test('管理サービスで各テーブルを更新・削除し、参照整合�
   const unselected=await json(admin+"Problems('0202000005')");assert.equal(unselected.reviewCnt,5);assert.equal(unselected.studyHistory,'-▲★');
   assert.equal((await reset('0202000099')).status,404);
   const id='0202000002';
+  const editDetail=body=>fetch(base+admin+`Problems('${id}')/AdminService.editProblem`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.match(metadata,/AdminService\.editProblem/);
+  const detailResponse=await editDetail({commTxt:'明細から修正',reviewCnt:8,reviewRound:2,reviewStartDate:'2026-01-02',reviewStandardDate:'2026-01-03'});assert.equal(detailResponse.status,200,await detailResponse.text());
+  const editedDetail=await json(admin+`Problems('${id}')`);assert.equal(editedDetail.commTxt,'明細から修正');assert.equal(editedDetail.reviewCnt,8);assert.equal(editedDetail.reviewRound,2);
+  assert.equal((await editDetail({reviewCnt:-1})).status,400);
+  assert.equal((await editDetail({problemPath:'../outside.png'})).status,400);
   const updateDescription=(problemID,description)=>fetch(base+admin+`Problems('${problemID}')/AdminService.updateDescription`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({description})});
   for(const selected of [id,'0202000003']) assert.equal((await updateDescription(selected,'一覧から変更')).status,200);
   assert.equal((await json(admin+`Problems('${id}')`)).commTxt,'一覧から変更');

@@ -6,7 +6,8 @@
     Categories: { title:'分類', keys:['courseID','categoryID'], fields:[['courseID','科目ID'],['categoryID','分類ID'],['categoryName','分類名'],['defalut','デフォルト'],['delFlag','削除フラグ']] },
     Categories2: { title:'分類2', keys:['categoryID2'], fields:[['categoryID2','分類2ID'],['categoryName','分類2名'],['defalut','デフォルト'],['delFlag','削除フラグ']] },
     Statuses: { title:'ステータス', keys:['statusID'], fields:[['statusID','ステータスID'],['statusName','ステータス名'],['defalut','デフォルト'],['delFlag','削除フラグ']] },
-    ReviewHistories: { title:'復習履歴', keys:['problemID','detailNo'], fields:[['problemID','問題ID'],['detailNo','明細枝番'],['reviewDate','復習日付'],['reviewTime','復習時間'],['status','ステータスID']] }
+    ReviewHistories: { title:'復習履歴', keys:['problemID','detailNo'], fields:[['problemID','問題ID'],['detailNo','明細枝番'],['reviewDate','復習日付'],['reviewTime','復習時間'],['status','ステータスID']] },
+    ReviewRules: { title:'復習ルール', keys:['courseID','reviewRound'], numericKeys:['reviewRound'], fields:[['courseID','科目ID'],['reviewRound','復習回目'],['startDays','復習着手日数'],['standardDays','復習標準日数']] }
   };
   const entity = location.pathname.replace(/\/$/,'').split('/').pop();
   const config = configs[entity];
@@ -16,7 +17,7 @@
   let editing = null;
   const message = (text, error = false) => { $('message').textContent = text; $('message').className = error ? 'error' : ''; };
   const literal = value => "'" + String(value).replace(/'/g,"''") + "'";
-  const keyPath = row => config.keys.length === 1 ? '(' + encodeURIComponent(literal(row[config.keys[0]])) + ')' : '(' + config.keys.map(key => key + '=' + encodeURIComponent(literal(row[key]))).join(',') + ')';
+  const keyPath = row => config.keys.length === 1 ? '(' + encodeURIComponent(literal(row[config.keys[0]])) + ')' : '(' + config.keys.map(key => key + '=' + encodeURIComponent(config.numericKeys?.includes(key)?String(row[key]):literal(row[key]))).join(',') + ')';
   async function request(url, options) {
     const response = await fetch(url, { cache:'no-store', ...options });
     if (!response.ok) {
@@ -41,6 +42,11 @@
       } else if (key === 'defalut') {
         for (const [value,text] of [['','いいえ'],['X','はい']]) { const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option); }
         input.value=row?.defalut || '';
+      } else if (entity==='ReviewRules') {
+        input.value=row?.[key] ?? '';input.required=true;
+        if(key==='courseID'){input.maxLength=2;input.pattern='[0-9]{2}';}
+        else {input.type='number';input.min=key==='reviewRound'?'1':'0';input.max='2147483647';input.step='1';}
+        if(config.keys.includes(key))input.disabled=!!row;
       } else if (entity==='ReviewHistories') {
         input.value=row?.[key] ?? '';
         if(key==='detailNo'){input.disabled=true;input.placeholder='自動採番';}
@@ -85,7 +91,7 @@
   $('form').addEventListener('submit',async event=>{
     event.preventDefault();
     const body={};
-    for(const [key] of config.fields) { const input=event.currentTarget.elements[key]; if(input.disabled)continue; body[key]=key==='delFlag' ? input.value==='true' : input.value.trim(); }
+    for(const [key] of config.fields) { const input=event.currentTarget.elements[key]; if(input.disabled)continue; body[key]=key==='delFlag' ? input.value==='true' : entity==='ReviewRules'&&key!=='courseID'?Number(input.value):input.value.trim(); }
     try {
       $('save').disabled=true;
       await request(base+(editing?keyPath(editing):''),{method:editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

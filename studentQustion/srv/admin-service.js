@@ -23,8 +23,15 @@ function containsDescription(tokens) {
 }
 
 module.exports = cds.service.impl(function () {
-  const { User, course, category, category2, status, problemLst, reviewHistory } = cds.entities('student');
-  const { Users, Courses, Categories, Categories2, Statuses, Problems, ReviewHistories } = this.entities;
+  const { User, course, category, category2, status, problemLst, reviewHistory, reviewRule } = cds.entities('student');
+  const { Users, Courses, Categories, Categories2, Statuses, Problems, ReviewHistories, ReviewRules } = this.entities;
+
+  this.before(['CREATE','UPDATE'], ReviewRules, async req => {
+    const data=req.data, tx=cds.tx(req);
+    if(req.event==='CREATE' && (!/^\d{2}$/.test(data.courseID||'') || !await tx.run(SELECT.one.from(course).where({courseID:data.courseID,delFlag:false})))) return req.reject(400,'有効な科目を選択してください。');
+    for(const field of ['reviewRound','startDays','standardDays']) if(field in data && (!Number.isInteger(data[field]) || data[field]<(field==='reviewRound'?1:0))) return req.reject(400,'復習回目は1以上、日数は0以上の整数で入力してください。');
+    if(req.event==='CREATE' && ['reviewRound','startDays','standardDays'].some(field=>data[field]==null)) return req.reject(400,'復習回目と日数を入力してください。');
+  });
 
   this.before('CREATE', ReviewHistories, async req => {
     const { problemID } = req.data;
@@ -55,6 +62,16 @@ module.exports = cds.service.impl(function () {
   });
 
   this.before('CREATE', Problems, req => req.reject(405, '問題は通常の登録画面から画像付きで登録してください。'));
+
+  this.on('editProblem', Problems, async req => {
+    const id=req.params[0]?.problemID;
+    if(!problemId(id))return req.reject(400,'問題IDが不正です。');
+    const fields=['userID','courseID','categoryID','categoryID2','commTxt','status','reviewCnt','createDate','lastStudy','studyHistory','reviewRound','reviewStartDate','reviewStandardDate','problemPath','answerPath'];
+    const changes=Object.fromEntries(fields.filter(field=>Object.hasOwn(req.data,field)).map(field=>[field,req.data[field]]));
+    if(!Object.keys(changes).length)return req.reject(400,'更新する項目がありません。');
+    await this.run(UPDATE(Problems).set({...changes,problemID:id}).where({problemID:id}));
+    return cds.tx(req).run(SELECT.one.from(Problems).where({problemID:id}));
+  });
 
   this.on('resetReview', Problems, async req => {
     const id = req.params[0]?.problemID;
@@ -128,6 +145,7 @@ module.exports = cds.service.impl(function () {
     const next = { ...row, ...req.data };
     await validate(cds.tx(req), next);
     if (!Number.isInteger(next.reviewCnt) || next.reviewCnt < 0) return req.reject(400, '復習回数は0以上の整数で入力してください。');
+    if (next.reviewRound != null && (!Number.isInteger(next.reviewRound) || next.reviewRound < 1)) return req.reject(400,'復習回目は1以上の整数で入力してください。');
     if (next.studyHistory != null && !/^[-▲★]*$/.test(next.studyHistory)) return req.reject(400, '復習履歴には -、▲、★ のみ入力してください。');
   });
 
@@ -144,8 +162,8 @@ module.exports = cds.service.impl(function () {
 
   this.before('DELETE', Courses, async req => {
     const courseID = req.data.courseID || req.params[0]?.courseID;
-    if (await cds.tx(req).run(SELECT.one.from(category).where({ courseID })) || await cds.tx(req).run(SELECT.one.from(problemLst).where({ courseID })))
-      return req.reject(409, '分類または問題で使用中の科目は削除できません。');
+    if (await cds.tx(req).run(SELECT.one.from(category).where({ courseID })) || await cds.tx(req).run(SELECT.one.from(problemLst).where({ courseID })) || await cds.tx(req).run(SELECT.one.from(reviewRule).where({ courseID })))
+      return req.reject(409, '分類・問題または復習ルールで使用中の科目は削除できません。');
   });
   this.before('DELETE', Categories, async req => {
     const { courseID, categoryID } = { ...req.params[0], ...req.data };

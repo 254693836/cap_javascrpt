@@ -7,12 +7,13 @@ service ProblemService {
   @readonly entity Categories2 as projection on db.category2 where delFlag = false;
   @readonly entity Statuses as projection on db.status where delFlag = false;
   @readonly entity Problems as projection on db.problemLst {
-    key problemID, userID, courseID, categoryID, categoryID2, commTxt, reviewCnt, status, createDate, lastStudy, studyHistory,
+    key problemID, userID, courseID, categoryID, categoryID2, commTxt, reviewCnt, status, createDate, lastStudy, studyHistory, reviewRound, reviewStartDate, reviewStandardDate,
     courseRef.courseName as courseName,
     categoryRef.categoryName as categoryName,
     statusRef.statusName as statusName,
     case when answerPath is null then false else true end as hasAnswer : Boolean
   };
-  action updateProblem(problemID: String(36), userID: String(1), courseID: String(10), categoryID: String(10), categoryID2: String(10), commTxt: LargeString, status: String(10)) returns Boolean;
+  type UpdateResult { success: Boolean; reviewCompleted: Boolean; }
+  action updateProblem(problemID: String(36), userID: String(1), courseID: String(10), categoryID: String(10), categoryID2: String(10), commTxt: LargeString, status: String(10)) returns UpdateResult;
   action updateProblemDetails(problemID: String(36), userID: String(1), courseID: String(10), categoryID: String(10), categoryID2: String(10), commTxt: LargeString) returns Boolean;
 }

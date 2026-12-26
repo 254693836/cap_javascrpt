@@ -1,4 +1,4 @@
-sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/MessageToast","../model/imageEditor"], function(Base,api,JSONModel,MessageToast,editImage) {
+sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/MessageToast","../model/imageEditor","sap/m/MessageBox"], function(Base,api,JSONModel,MessageToast,editImage,MessageBox) {
   "use strict";
   function formatDate(value,prefix){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(value || ""))return "";
@@ -60,7 +60,8 @@ sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/Mess
       if(!courseID||!categoryID||!status){this.error(new Error("科目・分類・ステータスは必須です。"));return false;}
       try{
         const data={problemID,userID:userID||null,courseID,categoryID,categoryID2:categoryID2||null,commTxt:commTxt||""};
-        this.busy(true);await api.action(detailsOnly?"updateProblemDetails":"updateProblem",detailsOnly?data:{...data,status});
+        this.busy(true);const result=await api.action(detailsOnly?"updateProblemDetails":"updateProblem",detailsOnly?data:{...data,status});
+        this.reviewCompleted=!!result?.reviewCompleted;
         this.dirty=false;return true;
       }catch(e){this.error(e);return false;}finally{this.busy(false);}
     },
@@ -68,6 +69,7 @@ sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/Mess
       const source=event.getSource(),status=source.getBindingContext().getProperty("statusID"),m=this.model();
       source.setPressed(true);
       if(!await this.save(status)){source.setPressed(status===m.getProperty("/item/status"));return;}
+      if(this.reviewCompleted) await new Promise(resolve=>MessageBox.warning("この問題は復習完了です。",{onClose:resolve}));
       if(this.nextId){this.router().navTo("detail",{id:this.nextId});return;}
       try{this.busy(true);m.setProperty("/item",await api.problem(m.getProperty("/item/problemID")));MessageToast.show("更新しました。次の問題はありません。");}catch(e){this.error(e);}finally{this.busy(false);}
     },

@@ -2,6 +2,7 @@ const cds = require('@sap/cds');
 const { SELECT, UPDATE } = cds.ql;
 const { fail, problemId, validate } = require('./validation');
 const { addReview, japanDateTime } = require('./review-history');
+const { schedule } = require('./review-schedule');
 module.exports = cds.service.impl(function () {
   const { problemLst } = cds.entities('student');
   this.on('updateProblemDetails', async req => {
@@ -34,7 +35,14 @@ module.exports = cds.service.impl(function () {
     if (userID !== undefined) changes.userID = userID || null;
     const count = await tx.run(UPDATE(problemLst).set(changes).where({ problemID }));
     if (!count) fail('問題が見つかりません。', 404);
+    const row=await tx.run(SELECT.one.from(problemLst).columns('reviewRound','reviewStartDate').where({problemID}));
+    let completed=false;
+    if (status !== '03' || (row.reviewStartDate && today >= row.reviewStartDate)) {
+      const next=await schedule(tx,courseID,status==='03' ? (row.reviewRound||1)+1 : 1,today,status!=='03');
+      completed=next.completed;
+      await tx.run(UPDATE(problemLst).set({reviewRound:next.reviewRound,reviewStartDate:next.reviewStartDate,reviewStandardDate:next.reviewStandardDate}).where({problemID}));
+    }
     await addReview(tx, problemID, status, timestamp);
-    return true;
+    return {success:true,reviewCompleted:completed};
   });
 });

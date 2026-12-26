@@ -44,12 +44,21 @@ entity problemLst {
   createDate : Date;
   lastStudy : Date;
   studyHistory : LargeString default '-';
+  reviewRound : Integer;
+  reviewStartDate : Date;
+  reviewStandardDate : Date;
   status : String(10) not null default '01';
   courseRef : Association to course on courseRef.courseID = courseID;
   categoryRef : Association to category on categoryRef.courseID = courseID and categoryRef.categoryID = categoryID;
   category2Ref : Association to category2 on category2Ref.categoryID2 = categoryID2;
   statusRef : Association to status on statusRef.statusID = status;
   userRef : Association to User on userRef.userID = userID;
+}
+entity reviewRule {
+  key courseID : String(10);
+  key reviewRound : Integer;
+  startDays : Integer not null;
+  standardDays : Integer not null;
 }
 entity reviewHistory {
   key problemID : String(36);

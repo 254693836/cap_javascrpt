@@ -3,6 +3,7 @@
   <headerContent><Button text="新規登録" icon="sap-icon://add" type="Emphasized" press=".onRegister"/></headerContent>
   <content><VBox class="studentContent" width="100%">
    <FlexBox wrap="Wrap" class="studentFilter">
+    <VBox><CheckBox text="推薦復習" selected="{/filter/recommended}"/></VBox>
     <VBox><Label text="ユーザー"/><FlexBox wrap="Wrap" items="{/users}"><ToggleButton text="{userName}" pressed="{= %{userID} === %{/filter/userID} }" press=".onUser" class="sapUiTinyMarginEnd sapUiTinyMarginBottom"/></FlexBox></VBox>
     <VBox><Label text="科目"/><Select width="100%" selectedKey="{/filter/courseID}" change=".onCourse" items="{/courses}" forceSelection="false"><core:Item key="{courseID}" text="{courseName}"/></Select></VBox>
     <VBox><Label text="分類"/><Select width="100%" selectedKey="{/filter/categoryID}" items="{/categories}" forceSelection="false"><core:Item key="{categoryID}" text="{categoryName}"/></Select></VBox>
