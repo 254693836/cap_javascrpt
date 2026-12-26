@@ -2,6 +2,9 @@
 .studentImage { max-width:100%; height:auto; object-fit:contain; cursor:zoom-in; border-radius:0.5rem; }
 .studentFilter { gap:0.7rem; }
 .studentFilter .sapMVBox { min-width: 9rem; flex:1 1 12rem; }
+.studentFilter .studentDateRange { flex: 1 1 22rem; min-width: min(100%, 19rem); }
+.studentDateInputs { align-items: center; gap: 0.25rem; }
+.studentDateInputs .sapMInputBase { min-width: 0; flex: 1 1 0; }
 .studentList .sapMListTblHeader { display:none; }
 .studentActions { gap:0.5rem; }
 .statusChoices .sapMBtnContent { color:#bb0000; }
@@ -9,6 +12,7 @@
 .statusChoices .sapMBtnInner.sapMToggleBtnPressed .sapMBtnContent { color:#bb0000; }
 .studentContent .sapMBtn { min-height:2.75rem; }
 @media(max-width:600px){.studentContent{padding:0.75rem;}.studentFilter .sapMVBox{min-width:0;flex:1 1 44%;}}
+@media(max-width:600px){.studentFilter .studentDateRange{flex:1 1 100%;}}
 .photoEditorOverlay{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
 .photoEditor{background:white;color:#222;padding:12px;border-radius:8px;width:min(100%,800px);max-height:95vh;overflow:auto;box-sizing:border-box}
 .photoEditor p{margin:0 0 8px}.photoEditorCanvas{text-align:center;overflow:auto;max-height:65vh}.photoEditorCanvas canvas{max-width:100%;max-height:60vh;touch-action:none}.photoEditorActions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.photoEditorActions button{min-width:0;padding:10px 2px;font-size:16px;white-space:nowrap}.photoEditorActions input[type="color"]{width:100%;height:100%;min-height:44px;box-sizing:border-box}

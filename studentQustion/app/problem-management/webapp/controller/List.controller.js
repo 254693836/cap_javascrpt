@@ -1,6 +1,11 @@
 sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel"], function(Base,api,JSONModel) {
   "use strict";
-  const blank=(initial=true)=>({userID:"",courseID:"",categoryID:"",categoryID2:"",commTxt:"",status:"",operator:initial?"le":"eq",reviewCnt:"",createDate:"",lastStudy:"",sort:"courseName",descending:false});
+  const blank=(initial=true)=>({userID:"",courseID:"",categoryID:"",categoryID2:"",commTxt:"",status:"",operator:initial?"le":"eq",reviewCnt:"",createDateFrom:"",createDateTo:"",lastStudyFrom:"",lastStudyTo:"",sort:"courseName",descending:false});
+  function validDate(value){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+    const [y,m,d]=value.split('-').map(Number),date=new Date(Date.UTC(y,m-1,d));
+    return date.getUTCFullYear()===y&&date.getUTCMonth()===m-1&&date.getUTCDate()===d;
+  }
   return Base.extend("student.problem.controller.List", {
     formatElapsedDays:function(value){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(value||""))return "—";
@@ -44,9 +49,12 @@ sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel"], function(
       const m=this.model(), f=m.getProperty("/filter"), filters=[];
       for(const field of ["userID","courseID","categoryID","categoryID2","status"]) if(f[field]) filters.push(field+" eq "+api.quote(f[field]));
       if(f.commTxt.trim()) filters.push("contains(commTxt,"+api.quote(f.commTxt.trim())+")");
-      for(const field of ["createDate","lastStudy"]) if(f[field]) {
-        if(!/^\d{4}-\d{2}-\d{2}$/.test(f[field])) throw new Error("日付を正しく入力してください。");
-        filters.push(field+" le "+f[field]);
+      for(const [field,label] of [["createDate","登録日付"],["lastStudy","最後復習"]]) {
+        const from=f[field+"From"],to=f[field+"To"];
+        if((from&&!validDate(from))||(to&&!validDate(to)))throw new Error(label+"を正しく入力してください。");
+        if(from&&to&&from>to)throw new Error(label+"の開始日は終了日以前にしてください。");
+        if(from)filters.push(field+" ge "+from);
+        if(to)filters.push(field+" le "+to);
       }
       if(String(f.reviewCnt)!==""){
         const n=Number(f.reviewCnt); if(!Number.isSafeInteger(n)||n<0||n>2147483647) throw new Error("復習回数は0以上の整数で入力してください。");
