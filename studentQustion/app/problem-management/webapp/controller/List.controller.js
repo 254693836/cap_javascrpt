@@ -1,6 +1,6 @@
 sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel"], function(Base,api,JSONModel) {
   "use strict";
-  const blank=(initial=true)=>({userID:"",courseID:"",categoryID:"",categoryID2:"",commTxt:"",status:"",operator:initial?"le":"eq",reviewCnt:"",createDateFrom:"",createDateTo:"",lastStudyFrom:"",lastStudyTo:"",recommended:initial,sort:"courseName",descending:false});
+  const blank=(initial=true)=>({userID:"",courseID:"",categoryID:"",categoryID2:"",commTxt:"",status:"",operator:initial?"le":"eq",reviewCnt:"",createDateFrom:"",createDateTo:"",lastStudyFrom:"",lastStudyTo:"",recommended:initial,sort:"reviewStandardDate",descending:true});
   function validDate(value){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
     const [y,m,d]=value.split('-').map(Number),date=new Date(Date.UTC(y,m-1,d));

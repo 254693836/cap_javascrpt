@@ -204,6 +204,7 @@ test('復習履歴の枝番が上限なら問題の更新全体を取り消す',
 test('管理サービスで各テーブルを更新・削除し、参照整合性を守る',async()=>{
   const admin='/odata/v4/admin/';
   const metadata=await (await fetch(base+admin+'$metadata')).text();
+  const presentation=metadata.match(/<Annotation Term="UI\.PresentationVariant">([\s\S]*?)<\/Annotation>/)?.[1]||'';assert.match(presentation,/PropertyPath="createDate"/);assert.match(presentation,/Property="Descending" Bool="true"/);
   assert.match(metadata,/UI.FieldGroup#Images/);assert.match(metadata,/UI.IsImageURL/);
   assert.match(metadata,/UI\.DataFieldForAction/);assert.match(metadata,/AdminService\.updateDescription/);assert.match(metadata,/AdminService\.resetReview/);
   const fields=metadata.match(/<Annotation Term="UI\.SelectionFields">([\s\S]*?)<\/Annotation>/)?.[1] || '';

@@ -12,7 +12,7 @@ test('一覧の初期条件とクリア後は復習回数を絞り込まない',
   controller.onInit();
   assert.equal(initial.filter.reviewCnt,'');assert.equal(initial.filter.operator,'le');assert.equal('studyHistory' in initial.filter,false);
   controller.model=()=>({getProperty:()=>initial.filter,setProperty:()=>{}});
-  await controller.search();assert.match(query.$filter,/^reviewStandardDate le \d{4}-\d{2}-\d{2}$/);assert.equal(initial.filter.recommended,true);
+  await controller.search();assert.match(query.$filter,/^reviewStandardDate le \d{4}-\d{2}-\d{2}$/);assert.equal(initial.filter.recommended,true);assert.equal(initial.filter.sort,'reviewStandardDate');assert.equal(initial.filter.descending,true);assert.equal(query.$orderby,'reviewStandardDate desc,problemID');
   controller.model=()=>({setProperty:(key,value)=>{if(key==='/filter')initial.filter=value;},getProperty:()=>initial.filter});
   controller.onCourse=async()=>{};controller.onSearch=async()=>{await controller.search();};
   await controller.onClear();

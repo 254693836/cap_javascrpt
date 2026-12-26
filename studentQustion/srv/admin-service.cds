@@ -67,6 +67,7 @@ annotate AdminService.Statuses with @(
   UI.FieldGroup#General: { Data: [{ Value: statusID }, { Value: statusName }, { Value: defalut }, { Value: delFlag }] }
 );
 annotate AdminService.Problems with @(
+  UI.PresentationVariant: { SortOrder: [{ Property: createDate, Descending: true }], Visualizations: ['@UI.LineItem'] },
   UI.Identification: [{ $Type: 'UI.DataFieldForAction', Label: '編集', Action: 'AdminService.editProblem' }],
   UI.SelectionFields: [problemID, userID, courseID, categoryID, categoryID2, commTxt, status, reviewCnt, createDate, lastStudy, studyHistory, reviewRound, reviewStartDate, reviewStandardDate, problemPath, answerPath],
   UI.Facets: [{ $Type: 'UI.ReferenceFacet', Label: '問題', Target: '@UI.FieldGroup#General' }, { $Type: 'UI.ReferenceFacet', Label: '写真', Target: '@UI.FieldGroup#Images' }],
