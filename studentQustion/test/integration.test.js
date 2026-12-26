@@ -292,6 +292,23 @@ test('管理サービスで各テーブルを更新・削除し、参照整合�
   assert.equal((await fetch(base+admin+`Problems('${id}')`)).status,404);
   await assert.rejects(fs.stat(path.join(tmp,'uploads','problems',id+'Q.png')), {code:'ENOENT'});
 });
+test('カレンダーで同じ日の同じ問題は復習1件として数える',async()=>{
+  const admin='/odata/v4/admin/',id='0202000005';
+  const page=await (await fetch(base+'/admin-master/calendar.html')).text();assert.match(page,/calendarDays/);assert.match(page,/先月/);assert.match(page,/次月/);
+  const menu=await (await fetch(base+'/$fiori-preview/AdminService/Users')).text();assert.ok(menu.indexOf('カレンダー')<menu.indexOf('ユーザー</a>'));
+  const patch=(problemID,date)=>fetch(base+admin+`Problems('${problemID}')`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({reviewStandardDate:date})});
+  assert.equal((await patch(id,'2026-12-10')).status,200);assert.equal((await patch('0202000004','2026-11-29')).status,200);
+  for(const [problemID,date,time] of [[id,'2026-12-10','10:00:00'],[id,'2026-12-10','11:00:00'],[id,'2026-12-10','12:00:00'],['0202000003','2026-12-10','13:00:00'],[id,'2026-12-11','10:00:00']])assert.equal((await fetch(base+admin+'ReviewHistories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({problemID,reviewDate:date,reviewTime:time,status:'03'})})).status,201);
+  const calendar=await json('/admin-master/calendar-data?month=2026-12');
+  assert.equal(calendar.planned.find(x=>x.day==='2026-12-10').count,1);assert.equal(calendar.planned.find(x=>x.day==='2026-11-29').count,1);assert.equal(calendar.reviewed.find(x=>x.day==='2026-12-10').count,2);assert.equal(calendar.reviewed.find(x=>x.day==='2026-12-11').count,1);
+  assert.equal((await fetch(base+admin+"Problems('0202000003')",{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({userID:'B'})})).status,200);
+  const userA=await json('/admin-master/calendar-data?month=2026-12&userID=A'),userB=await json('/admin-master/calendar-data?month=2026-12&userID=B');
+  assert.equal(userA.reviewed.find(x=>x.day==='2026-12-10').count,1);assert.equal(userB.reviewed.find(x=>x.day==='2026-12-10').count,1);
+  assert.equal(userA.planned.find(x=>x.day==='2026-12-10').count,1);assert.equal(userB.planned.some(x=>x.day==='2026-12-10'),false);
+  assert.equal((await fetch(base+'/admin-master/calendar-data?month=2026-12&userID=invalid')).status,400);
+  assert.equal((await fetch(base+admin+"Problems('0202000003')",{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({userID:'A'})})).status,200);
+  assert.equal((await fetch(base+'/admin-master/calendar-data?month=2026-13')).status,400);
+});
 test('管理サービスでマスタを追加し、入力と問題の画像必須を守る',async()=>{
   const admin='/odata/v4/admin/';
   const add=(entity,body)=>fetch(base+admin+entity,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

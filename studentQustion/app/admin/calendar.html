@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>カレンダー</title><link rel="stylesheet" href="/admin-master/style.css"><link rel="stylesheet" href="/admin-master/calendar.css"><script defer src="/admin-master/calendar.js"></script></head>
+<body>
+<header><h1>マスタ管理</h1><nav aria-label="テーブル選択"><a href="/admin-master/calendar.html" aria-current="page">カレンダー</a><a href="/$fiori-preview/AdminService/Users#">ユーザー</a><a href="/$fiori-preview/AdminService/Courses#">科目</a><a href="/$fiori-preview/AdminService/Categories#">分類</a><a href="/$fiori-preview/AdminService/Categories2#">分類2</a><a href="/$fiori-preview/AdminService/Statuses#">ステータス</a><a href="/$fiori-preview/AdminService/ReviewRules#">復習ルール</a><a href="/$fiori-preview/AdminService/ReviewHistories#">復習履歴</a><a href="/$fiori-preview/AdminService/Problems#preview-app">問題一覧</a><a href="/student/">学生課題</a></nav></header>
+<main><div class="calendarHeading"><h2 id="month" aria-live="polite"></h2><div class="calendarControls"><div id="calendarUsers" class="calendarUsers" role="group" aria-label="ユーザー"></div><div class="calendarNavigation"><button id="previous" type="button" class="secondary">先月</button> <button id="next" type="button" class="secondary">次月</button></div></div></div>
+<p id="calendarMessage" role="status" aria-live="polite"></p>
+<div class="calendarWrap"><table class="calendar" aria-label="月間カレンダー"><thead><tr><th scope="col">日</th><th scope="col">月</th><th scope="col">火</th><th scope="col">水</th><th scope="col">木</th><th scope="col">金</th><th scope="col">土</th></tr></thead><tbody id="calendarDays"></tbody></table></div>
+</main></body></html>

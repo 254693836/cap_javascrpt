@@ -4,6 +4,25 @@ const path = require('node:path');
 cds.on('bootstrap', app => {
   require('./srv/images').attach(app);
   const adminRoot = path.join(__dirname, 'app', 'admin');
+  app.get('/admin-master/calendar-data', async (req,res) => {
+    const month=String(req.query.month||'');
+    if(!/^(?:19\d\d|[2-9]\d{3})-(0[1-9]|1[0-2])$/.test(month) || month > '9998-12') return res.status(400).json({error:'年月を正しく指定してください。'});
+    const [year,number]=month.split('-').map(Number);
+    const first=new Date(Date.UTC(year,number-1,1));
+    const start=new Date(first);start.setUTCDate(start.getUTCDate()-start.getUTCDay());
+    const next=new Date(Date.UTC(year,number,1));
+    const end=new Date(next);end.setUTCDate(end.getUTCDate()+(7-end.getUTCDay())%7);
+    const dates=[start.toISOString().slice(0,10),end.toISOString().slice(0,10)];
+    try {
+      const db=await cds.connect.to('db');
+      const user=req.query.userID;
+      if(user!==undefined && (typeof user!=='string' || user.length!==1 || !user.trim()))return res.status(400).json({error:'ユーザーを正しく指定してください。'});
+      const filter=user===undefined?'':' AND p.userID = ?',params=user===undefined?dates:[...dates,user];
+      const planned=await db.run('SELECT p.reviewStandardDate AS day, COUNT(*) AS count FROM student_problemLst p WHERE p.reviewStandardDate >= ? AND p.reviewStandardDate < ?'+filter+' GROUP BY p.reviewStandardDate',params);
+      const reviewed=await db.run('SELECT h.reviewDate AS day, COUNT(DISTINCT h.problemID) AS count FROM student_reviewHistory h JOIN student_problemLst p ON p.problemID = h.problemID WHERE h.reviewDate >= ? AND h.reviewDate < ?'+filter+' GROUP BY h.reviewDate',params);
+      res.set('Cache-Control','no-store').json({month,planned,reviewed});
+    } catch(error) {console.error('カレンダー取得エラー:',error);res.status(500).json({error:'カレンダーを読み込めませんでした。'});}
+  });
   app.use('/admin-master', express.static(adminRoot, {setHeaders: res => res.set('Cache-Control','no-cache')}));
   app.get(/^\/\$fiori-preview\/AdminService\/(Users|Courses|Categories|Categories2|Statuses|ReviewHistories|ReviewRules)\/?$/, (req, res) => res.set('Cache-Control','no-cache').sendFile(path.join(adminRoot, 'index.html')));
   app.use('/student', express.static(path.join(__dirname,'dist'), { index: 'index.html' }));
