@@ -51,3 +51,14 @@ entity problemLst {
   statusRef : Association to status on statusRef.statusID = status;
   userRef : Association to User on userRef.userID = userID;
 }
+entity reviewHistory {
+  key problemID : String(36);
+  key detailNo : String(3);
+  reviewDate : Date not null;
+  reviewTime : Time not null;
+  status : String(10) not null;
+}
+entity reviewHistorySequence {
+  key problemID : String(36);
+  lastNumber : Integer not null;
+}

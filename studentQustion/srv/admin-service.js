@@ -1,9 +1,10 @@
 const cds = require('@sap/cds');
 const fs = require('node:fs/promises');
-const { SELECT, UPDATE } = cds.ql;
+const { SELECT, UPDATE, DELETE } = cds.ql;
 const { validate, problemId } = require('./validation');
 const { fileLocation } = require('./images');
 const imageCleanup = require('./image-cleanup');
+const { nextDetailNo } = require('./review-history');
 
 // Fiori の文字列入力が等号で送られた場合も、説明は部分一致で検索する。
 function containsDescription(tokens) {
@@ -22,8 +23,21 @@ function containsDescription(tokens) {
 }
 
 module.exports = cds.service.impl(function () {
-  const { User, course, category, category2, status, problemLst } = cds.entities('student');
-  const { Users, Courses, Categories, Categories2, Statuses, Problems } = this.entities;
+  const { User, course, category, category2, status, problemLst, reviewHistory } = cds.entities('student');
+  const { Users, Courses, Categories, Categories2, Statuses, Problems, ReviewHistories } = this.entities;
+
+  this.before('CREATE', ReviewHistories, async req => {
+    const { problemID } = req.data;
+    if (!problemId(problemID)) return req.reject(400, '問題IDが不正です。');
+    const tx=cds.tx(req);
+    if (!await tx.run(SELECT.one.from(problemLst).where({problemID}))) return req.reject(404, '問題が見つかりません。');
+    req.data.detailNo=await nextDetailNo(tx,problemID);
+  });
+  this.before(['CREATE','UPDATE'], ReviewHistories, async req => {
+    const tx=cds.tx(req);
+    if ('status' in req.data && !await tx.run(SELECT.one.from(status).where({statusID:req.data.status,delFlag:false}))) return req.reject(400,'有効なステータスを選択してください。');
+    if (req.event==='CREATE' && (!req.data.reviewDate || !req.data.reviewTime || !req.data.status)) return req.reject(400,'復習日付・復習時間・ステータスを入力してください。');
+  });
 
   this.before('READ', Problems, req => containsDescription(req.query.SELECT?.where));
 
@@ -123,6 +137,7 @@ module.exports = cds.service.impl(function () {
     const tx = cds.tx(req);
     const row = await tx.run(SELECT.one.from(problemLst).columns('problemID', 'problemPath', 'answerPath').where({ problemID: id }));
     if (!row) return req.reject(404, '問題が見つかりません。');
+    await tx.run(DELETE.from(reviewHistory).where({ problemID:id }));
     await imageCleanup.enqueue(tx, row);
     req.on('succeeded', () => imageCleanup.retryPending(id));
   });
@@ -139,7 +154,7 @@ module.exports = cds.service.impl(function () {
   });
   this.before('DELETE', Statuses, async req => {
     const statusID = req.data.statusID || req.params[0]?.statusID;
-    if (await cds.tx(req).run(SELECT.one.from(problemLst).where({ status: statusID })))
+    if (await cds.tx(req).run(SELECT.one.from(problemLst).where({ status: statusID })) || await cds.tx(req).run(SELECT.one.from(reviewHistory).where({ status: statusID })))
       return req.reject(409, '問題で使用中のステータスは削除できません。');
   });
   this.before('DELETE', Categories2, async req => {

@@ -5,7 +5,8 @@
     Courses: { title:'科目', keys:['courseID'], fields:[['courseID','科目ID'],['courseName','科目名'],['defalut','デフォルト'],['delFlag','削除フラグ']] },
     Categories: { title:'分類', keys:['courseID','categoryID'], fields:[['courseID','科目ID'],['categoryID','分類ID'],['categoryName','分類名'],['defalut','デフォルト'],['delFlag','削除フラグ']] },
     Categories2: { title:'分類2', keys:['categoryID2'], fields:[['categoryID2','分類2ID'],['categoryName','分類2名'],['defalut','デフォルト'],['delFlag','削除フラグ']] },
-    Statuses: { title:'ステータス', keys:['statusID'], fields:[['statusID','ステータスID'],['statusName','ステータス名'],['defalut','デフォルト'],['delFlag','削除フラグ']] }
+    Statuses: { title:'ステータス', keys:['statusID'], fields:[['statusID','ステータスID'],['statusName','ステータス名'],['defalut','デフォルト'],['delFlag','削除フラグ']] },
+    ReviewHistories: { title:'復習履歴', keys:['problemID','detailNo'], fields:[['problemID','問題ID'],['detailNo','明細枝番'],['reviewDate','復習日付'],['reviewTime','復習時間'],['status','ステータスID']] }
   };
   const entity = location.pathname.replace(/\/$/,'').split('/').pop();
   const config = configs[entity];
@@ -40,6 +41,13 @@
       } else if (key === 'defalut') {
         for (const [value,text] of [['','いいえ'],['X','はい']]) { const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option); }
         input.value=row?.defalut || '';
+      } else if (entity==='ReviewHistories') {
+        input.value=row?.[key] ?? '';
+        if(key==='detailNo'){input.disabled=true;input.placeholder='自動採番';}
+        else if(key==='problemID'){input.required=true;input.maxLength=36;input.disabled=!!row;}
+        else if(key==='reviewDate'){input.type='date';input.required=true;}
+        else if(key==='reviewTime'){input.type='time';input.step='1';input.required=true;}
+        else if(key==='status'){input.required=true;input.maxLength=10;}
       } else {
         input.required=true; input.value=row?.[key] ?? ''; input.maxLength=config.keys.includes(key)?(entity==='Users'?1:2):(['categoryName','userName'].includes(key)?100:50);
         if (config.keys.includes(key)) { if(entity!=='Users'){input.pattern='[0-9]{2}'; input.inputMode='numeric'; input.title='2桁の数字を入力してください';}else{input.title='1文字を入力してください';} input.disabled=!!row; }

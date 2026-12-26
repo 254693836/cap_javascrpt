@@ -5,7 +5,7 @@ cds.on('bootstrap', app => {
   require('./srv/images').attach(app);
   const adminRoot = path.join(__dirname, 'app', 'admin');
   app.use('/admin-master', express.static(adminRoot));
-  app.get(/^\/\$fiori-preview\/AdminService\/(Users|Courses|Categories|Categories2|Statuses)\/?$/, (req, res) => res.sendFile(path.join(adminRoot, 'index.html')));
+  app.get(/^\/\$fiori-preview\/AdminService\/(Users|Courses|Categories|Categories2|Statuses|ReviewHistories)\/?$/, (req, res) => res.sendFile(path.join(adminRoot, 'index.html')));
   app.use('/student', express.static(path.join(__dirname,'dist'), { index: 'index.html' }));
 });
 cds.on('served', async () => {
@@ -17,6 +17,18 @@ cds.on('served', async () => {
       if (!existing.has(name)) await tx.run(`ALTER TABLE student_problemLst ADD COLUMN ${name} ${definition}`);
     }
     const modelSql = cds.compile.to.sql(cds.model);
+    const historyTable = await tx.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'student_reviewHistory'");
+    if (!historyTable.length) {
+      const sql = modelSql.find(s => s.startsWith('CREATE TABLE student_reviewHistory '));
+      if (!sql) throw new Error('復習履歴テーブルの定義が見つかりません。');
+      await tx.run(sql);
+    }
+    const sequenceTable = await tx.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'student_reviewHistorySequence'");
+    if (!sequenceTable.length) {
+      const sql = modelSql.find(s => s.startsWith('CREATE TABLE student_reviewHistorySequence '));
+      if (!sql) throw new Error('復習履歴の連番テーブルの定義が見つかりません。');
+      await tx.run(sql);
+    }
     const usersTable = await tx.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'student_User'");
     if (!usersTable.length) {
       const sql = modelSql.find(s => s.startsWith('CREATE TABLE student_User '));
@@ -44,7 +56,7 @@ cds.on('served', async () => {
       ProblemService_Problems:['createDate','lastStudy','studyHistory','categoryID2','userID'], ProblemService_Users:['userID'], ProblemService_Courses:['defalut'],
       ProblemService_Categories:['defalut'], ProblemService_Categories2:['categoryID2'],
       AdminService_Problems:['categoryID2','userID'], AdminService_Users:['userID'], AdminService_Courses:['defalut'], AdminService_Categories:['defalut'],
-      AdminService_Categories2:['categoryID2'], AdminService_Statuses:['statusID','defalut'], ProblemService_Statuses:['defalut']
+      AdminService_Categories2:['categoryID2'], AdminService_Statuses:['statusID','defalut'], AdminService_ReviewHistories:['problemID','detailNo','reviewDate','reviewTime','status'], ProblemService_Statuses:['defalut']
     };
     for (const [name, expected] of Object.entries(requiredViews)) {
       const cols = await tx.run(`PRAGMA table_info(${name})`);

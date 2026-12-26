@@ -21,6 +21,8 @@ before(async () => {
     assert.equal(oldDb.prepare("SELECT userName FROM student_User WHERE userID='A'").get().userName,'Aさん');
     const views=oldDb.prepare("SELECT name, sql FROM sqlite_master WHERE type='view'").all();
     for(const view of views) oldDb.exec('DROP VIEW "'+view.name.replace(/"/g,'""')+'"');
+    oldDb.exec('DROP TABLE student_reviewHistory');
+    oldDb.exec('DROP TABLE student_reviewHistorySequence');
     for(const name of ['createDate','lastStudy','studyHistory','categoryID2','userID']) oldDb.exec('ALTER TABLE student_problemLst DROP COLUMN '+name);
     oldDb.exec('ALTER TABLE student_course DROP COLUMN defalut');
     oldDb.exec('ALTER TABLE student_category DROP COLUMN defalut');
@@ -100,6 +102,10 @@ test('マスタ・写真登録・検索・明細・復習加算・更新・回�
   assert.equal((await fetch(base+"/odata/v4/admin/Problems('"+id+"')",{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({lastStudy:yesterday})})).status,200);
   await act('updateProblem',{problemID:id,courseID:'03',categoryID:'01',commTxt:'更新済み',status:'03'});
   const differentDay=await json(o+"Problems('"+id+"')");assert.equal(differentDay.studyHistory,'-▲-★');assert.equal(differentDay.lastStudy,today);assert.equal(differentDay.reviewCnt,5);
+  const reviews=(await json('/odata/v4/admin/ReviewHistories?$filter='+encodeURIComponent("problemID eq '"+id+"'")+'&$orderby=detailNo')).value;
+  assert.deepEqual(reviews.map(row=>row.detailNo),['001','002','003','004','005']);
+  assert.deepEqual(reviews.map(row=>row.status),['03','03','02','01','03']);
+  assert.ok(reviews.every(row=>row.reviewDate===today&&/^\d{2}:\d{2}:\d{2}$/.test(row.reviewTime)));
   const noAnswer=(await json('/api/problems',{method:'POST',body:form('01','01',false)})).problemID;
   assert.equal(noAnswer,'0101000001');
   assert.equal((await json(o+"Problems('"+noAnswer+"')")).hasAnswer,false);
@@ -135,6 +141,28 @@ test('既存UUIDの問題を参照・更新・画像取得できる',async()=>{
   assert.equal((await act('updateProblem',{problemID:id,courseID:'01',categoryID:'01',commTxt:'既存',status:'01'})).value,true);
   assert.equal((await json(o+"Problems('"+id+"')")).reviewCnt,1);
   assert.equal((await fetch(base+'/api/problems/'+id+'/image/problem')).status,200);
+});
+test('復習履歴の管理画面で登録・編集・削除できる',async()=>{
+  const admin='/odata/v4/admin/',id='0202000005';
+  const page=await (await fetch(base+'/$fiori-preview/AdminService/ReviewHistories')).text();assert.match(page,/admin-master\/master\.js/);assert.match(page,/復習履歴/);
+  const created=await json(admin+'ReviewHistories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({problemID:id,reviewDate:'2026-01-02',reviewTime:'12:34:56',status:'03'})});
+  assert.equal(created.detailNo,'001');
+  const key=`ReviewHistories(problemID='${id}',detailNo='001')`;
+  assert.equal((await fetch(base+admin+key,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'02'})})).status,200);
+  assert.equal((await json(admin+key)).status,'02');
+  assert.equal((await fetch(base+admin+key,{method:'DELETE'})).status,204);
+  const next=await json(admin+'ReviewHistories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({problemID:id,reviewDate:'2026-01-02',reviewTime:'12:34:56',status:'03'})});assert.equal(next.detailNo,'002');
+  const deletedId='0202000002';
+  await json(admin+'ReviewHistories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({problemID:deletedId,reviewDate:'2026-01-02',reviewTime:'12:34:56',status:'03'})});
+});
+test('復習履歴の枝番が上限なら問題の更新全体を取り消す',async()=>{
+  const id='0202000004',db=new (require('better-sqlite3'))(path.join(tmp,'db.sqlite'));
+  try{db.prepare('INSERT INTO student_reviewHistorySequence (problemID,lastNumber) VALUES (?,999)').run(id);}finally{db.close();}
+  const before=await json(o+`Problems('${id}')`);
+  const response=await fetch(base+o+'updateProblem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({problemID:id,userID:'A',courseID:'02',categoryID:'02',categoryID2:'01',commTxt:'上限テスト',status:'03'})});
+  assert.equal(response.status,400);
+  const after=await json(o+`Problems('${id}')`);
+  for(const field of ['reviewCnt','lastStudy','studyHistory','status','commTxt'])assert.equal(after[field],before[field],field);
 });
 test('管理サービスで各テーブルを更新・削除し、参照整合性を守る',async()=>{
   const admin='/odata/v4/admin/';
@@ -214,8 +242,9 @@ test('管理サービスで各テーブルを更新・削除し、参照整合�
   assert.equal((await edit("Categories(courseID='04',categoryID='03')",{categoryName:'公民変更'})).status,200);
   assert.equal((await edit("Statuses('02')",{statusName:'学習中'})).status,200);
   assert.equal((await remove("Categories(courseID='04',categoryID='03')")).status,204);
-  assert.equal((await remove("Statuses('02')")).status,204);
+  assert.equal((await remove("Statuses('02')")).status,409);
   assert.equal((await remove(`Problems('${id}')`)).status,204);
+  assert.equal((await json(admin+'ReviewHistories?$filter='+encodeURIComponent("problemID eq '"+id+"'"))).value.length,0);
   assert.equal((await fetch(base+admin+`Problems('${id}')`)).status,404);
   await assert.rejects(fs.stat(path.join(tmp,'uploads','problems',id+'Q.png')), {code:'ENOENT'});
 });

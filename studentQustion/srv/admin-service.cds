@@ -16,6 +16,9 @@ service AdminService {
   @UI.LineItem: [{Value: statusID}, {Value: statusName}, {Value: defalut}, {Value: delFlag}]
   entity Statuses as projection on db.status { key statusID, statusName, defalut, delFlag };
 
+  @UI.LineItem: [{Value: problemID}, {Value: detailNo}, {Value: reviewDate}, {Value: reviewTime}, {Value: status}]
+  entity ReviewHistories as projection on db.reviewHistory;
+
   @Capabilities.InsertRestrictions.Insertable: false
   @UI.LineItem: [{Value: problemID}, {Value: userID}, {Value: courseID}, {Value: categoryID}, {Value: categoryID2}, {Value: commTxt}, {Value: status}, {Value: reviewCnt}, {Value: createDate}, {Value: lastStudy}, {Value: studyHistory}, {Value: problemPath}, {Value: answerPath}, { $Type: 'UI.DataFieldForAction', Label: '説明を更新', Action: 'AdminService.updateDescription', InvocationGrouping: #Isolated }, { $Type: 'UI.DataFieldForAction', Label: '初期化', Action: 'AdminService.resetReview', InvocationGrouping: #Isolated }]
   entity Problems as projection on db.problemLst {

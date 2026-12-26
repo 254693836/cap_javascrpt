@@ -1,6 +1,7 @@
 const cds = require('@sap/cds');
 const { SELECT, UPDATE } = cds.ql;
-const { fail, problemId, todayJapan, validate } = require('./validation');
+const { fail, problemId, validate } = require('./validation');
+const { addReview, japanDateTime } = require('./review-history');
 module.exports = cds.service.impl(function () {
   const { problemLst } = cds.entities('student');
   this.on('updateProblemDetails', async req => {
@@ -23,7 +24,8 @@ module.exports = cds.service.impl(function () {
     await validate(tx, { userID, courseID, categoryID, categoryID2, commTxt, status });
     const symbol = { '01': '-', '02': '▲', '03': '★' }[status];
     if (!symbol) fail('復習履歴に対応するステータスを選択してください。');
-    const today = todayJapan();
+    const timestamp = japanDateTime();
+    const today = timestamp.reviewDate;
     const history = { func: 'coalesce', args: [{ ref: ['studyHistory'] }, { val: '-' }] };
     const sameDay = ['02', '03'].includes(status);
     const prefix = sameDay ? { xpr: ['case', 'when', { ref: ['lastStudy'] }, '=', { val: today }, 'then', { func: 'substr', args: [history, { val: 1 }, { xpr: [{ func: 'length', args: [history] }, '-', { val: 1 }] }] }, 'else', history, 'end'] } : history;
@@ -32,6 +34,7 @@ module.exports = cds.service.impl(function () {
     if (userID !== undefined) changes.userID = userID || null;
     const count = await tx.run(UPDATE(problemLst).set(changes).where({ problemID }));
     if (!count) fail('問題が見つかりません。', 404);
+    await addReview(tx, problemID, status, timestamp);
     return true;
   });
 });
