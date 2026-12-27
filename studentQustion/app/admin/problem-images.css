@@ -1,16 +1,9 @@
-[class*="sapUiRespGridSpan"]:has([id*="problemImageUrl"]),
-[class*="sapUiRespGridSpan"]:has([id*="answerImageUrl"]) {
-  width: 100% !important;
-  max-width: 100% !important;
-  box-sizing: border-box;
-}
-
 [id*="problemImageUrl"].sapFAvatar,
 [id*="answerImageUrl"].sapFAvatar,
 [id*="problemImageUrl"] .sapFAvatar,
 [id*="answerImageUrl"] .sapFAvatar {
-  width: min(100%, 900px) !important;
-  height: min(70vw, 650px) !important;
+  width: 6cm !important;
+  height: 6cm !important;
   max-width: 100% !important;
   background-size: contain !important;
   background-position: left top !important;
