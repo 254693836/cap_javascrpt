@@ -67,7 +67,7 @@ Remove-NetFirewallRule -DisplayName "CAP Student LAN 4004"
 ```text
 cap_student/
   app/problem-management/webapp/  UI5（画面、コントローラー、ルーティング）
-  db/schema.cds                  CDSテーブル定義
+  db/student.cds                 CDSテーブル定義
   db/data/                       初期マスタCSV
   srv/problem-service.cds        OData V4サービス
   srv/problem-service.js         明細更新・復習回数の加算

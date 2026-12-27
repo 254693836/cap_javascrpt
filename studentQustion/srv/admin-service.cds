@@ -1,4 +1,4 @@
-using { student as db } from '../db/schema';
+using { student as db } from '../db/student';
 
 @path: '/odata/v4/admin'
 service AdminService {

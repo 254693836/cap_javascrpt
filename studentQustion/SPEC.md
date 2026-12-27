@@ -570,7 +570,7 @@ cap_student/
 │           ├── Component.js
 │           └── manifest.json
 ├── db/
-│   ├── schema.cds
+│   ├── student.cds
 │   └── data/
 ├── srv/
 │   ├── problem-service.cds

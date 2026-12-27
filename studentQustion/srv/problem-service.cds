@@ -1,4 +1,4 @@
-using { student as db } from '../db/schema';
+using { student as db } from '../db/student';
 @path: '/odata/v4/student'
 service ProblemService {
   @readonly entity Users as projection on db.User where delFlag = false;
