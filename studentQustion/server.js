@@ -4,6 +4,7 @@ const path = require('node:path');
 cds.on('bootstrap', app => {
   require('./srv/images').attach(app);
   const adminRoot = path.join(__dirname, 'app', 'admin');
+  require('./srv/problem-preview').attach(app, path.join(adminRoot, 'StudyNavigation.js'));
   app.get('/admin-master/calendar-data', async (req,res) => {
     const month=String(req.query.month||'');
     if(!/^(?:19\d\d|[2-9]\d{3})-(0[1-9]|1[0-2])$/.test(month) || month > '9998-12') return res.status(400).json({error:'年月を正しく指定してください。'});

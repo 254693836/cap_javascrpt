@@ -73,15 +73,6 @@ module.exports = cds.service.impl(function () {
     return cds.tx(req).run(SELECT.one.from(Problems).where({problemID:id}));
   });
 
-  this.on('resetReview', Problems, async req => {
-    const id = req.params[0]?.problemID;
-    if (!problemId(id)) return req.reject(400, '問題IDが不正です。');
-    const tx = cds.tx(req);
-    const changed = await tx.run(UPDATE(problemLst).set({ reviewCnt: 0, studyHistory: '-' }).where({ problemID: id }));
-    if (!changed) return req.reject(404, '問題が見つかりません。');
-    return tx.run(SELECT.one.from(Problems).where({ problemID: id }));
-  });
-
   this.on('updateDescription', Problems, async req => {
     const id = req.params[0]?.problemID;
     const description = req.data.description;

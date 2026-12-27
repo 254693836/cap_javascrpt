@@ -206,7 +206,9 @@ test('管理サービスで各テーブルを更新・削除し、参照整合�
   const metadata=await (await fetch(base+admin+'$metadata')).text();
   const presentation=metadata.match(/<Annotation Term="UI\.PresentationVariant">([\s\S]*?)<\/Annotation>/)?.[1]||'';assert.match(presentation,/PropertyPath="createDate"/);assert.match(presentation,/Property="Descending" Bool="true"/);
   assert.match(metadata,/UI.FieldGroup#Images/);assert.match(metadata,/UI.IsImageURL/);
-  assert.match(metadata,/UI\.DataFieldForAction/);assert.match(metadata,/AdminService\.updateDescription/);assert.match(metadata,/AdminService\.resetReview/);
+  const imageGroup=metadata.match(/<Annotation Term="UI\.FieldGroup" Qualifier="Images">([\s\S]*?)<\/Annotation>/)?.[1]||'';
+  assert.doesNotMatch(imageGroup,/問題写真を拡大|回答写真を拡大/);
+  assert.match(metadata,/UI\.DataFieldForAction/);assert.match(metadata,/AdminService\.updateDescription/);assert.doesNotMatch(metadata,/AdminService\.resetReview/);
   const fields=metadata.match(/<Annotation Term="UI\.SelectionFields">([\s\S]*?)<\/Annotation>/)?.[1] || '';
   for(const name of ['problemID','userID','courseID','categoryID','categoryID2','commTxt','status','reviewCnt','createDate','lastStudy','studyHistory','problemPath','answerPath']) assert.ok(fields.includes('<PropertyPath>'+name+'</PropertyPath>'),name);
   for(const [field,collection] of [['userID','Users'],['courseID','Courses'],['categoryID','Categories'],['categoryID2','Categories2'],['status','Statuses']]) {
@@ -222,6 +224,9 @@ test('管理サービスで各テーブルを更新・削除し、参照整合�
   const grouped=await json(admin+'Problems?$filter='+encodeURIComponent("(commTxt eq 'さのテ' or commTxt eq '更新済') and courseID eq '03'"));
   assert.ok(grouped.value.some(row=>row.commTxt.includes('更新済')));assert.ok(grouped.value.every(row=>row.courseID==='03'));
   for(const name of ['Users','Courses','Categories','Statuses','Problems']) assert.equal((await fetch(base+'/$fiori-preview/AdminService/'+name)).status,200);
+  const problemsPage=await (await fetch(base+'/$fiori-preview/AdminService/Problems')).text();
+  assert.match(problemsPage,/ext\/image-zoom\.js/);
+  assert.equal((await fetch(base+'/$fiori-preview/AdminService/Problems/app/ext/image-zoom.js')).status,200);
   for(const name of ['Courses','Categories','Statuses']) {
     const page=await (await fetch(base+'/$fiori-preview/AdminService/'+name)).text();
     assert.match(page,/\/admin-master\/master\.js/);
@@ -231,15 +236,6 @@ test('管理サービスで各テーブルを更新・削除し、参照整合�
   for(const name of ['Users','Courses','Categories','Statuses','Problems']) assert.ok(Array.isArray((await json(admin+name)).value));
   const edit=async (entity,body)=>fetch(base+admin+entity,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const remove=entity=>fetch(base+admin+entity,{method:'DELETE'});
-  const reset=problemID=>fetch(base+admin+`Problems('${problemID}')/AdminService.resetReview`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-  for(const selected of ['0202000003','0202000004','0202000005']) assert.equal((await edit(`Problems('${selected}')`,{reviewCnt:5,studyHistory:'-▲★',lastStudy:'2026-01-02'})).status,200);
-  const beforeReset=await json(admin+"Problems('0202000003')");
-  for(const selected of ['0202000003','0202000004']) assert.equal((await reset(selected)).status,200);
-  for(const selected of ['0202000003','0202000004']) {const row=await json(admin+`Problems('${selected}')`);assert.equal(row.reviewCnt,0);assert.equal(row.studyHistory,'-');assert.equal(row.lastStudy,'2026-01-02');}
-  const afterReset=await json(admin+"Problems('0202000003')");
-  for(const field of ['problemID','userID','courseID','categoryID','categoryID2','commTxt','status','createDate','lastStudy','problemPath','answerPath']) assert.equal(afterReset[field],beforeReset[field],field);
-  const unselected=await json(admin+"Problems('0202000005')");assert.equal(unselected.reviewCnt,5);assert.equal(unselected.studyHistory,'-▲★');
-  assert.equal((await reset('0202000099')).status,404);
   const id='0202000002';
   const editDetail=body=>fetch(base+admin+`Problems('${id}')/AdminService.editProblem`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   assert.match(metadata,/AdminService\.editProblem/);

@@ -22,7 +22,7 @@ service AdminService {
   entity ReviewRules as projection on db.reviewRule;
 
   @Capabilities.InsertRestrictions.Insertable: false
-  @UI.LineItem: [{Value: problemID}, {Value: userID}, {Value: courseID}, {Value: categoryID}, {Value: categoryID2}, {Value: commTxt}, {Value: status}, {Value: reviewCnt}, {Value: createDate}, {Value: lastStudy}, {Value: studyHistory}, {Value: reviewRound}, {Value: reviewStartDate}, {Value: reviewStandardDate}, {Value: problemPath}, {Value: answerPath}, { $Type: 'UI.DataFieldForAction', Label: '説明を更新', Action: 'AdminService.updateDescription', InvocationGrouping: #Isolated }, { $Type: 'UI.DataFieldForAction', Label: '初期化', Action: 'AdminService.resetReview', InvocationGrouping: #Isolated }]
+  @UI.LineItem: [{Value: problemID}, {Value: userID}, {Value: courseID}, {Value: categoryID}, {Value: categoryID2}, {Value: commTxt}, {Value: status}, {Value: reviewCnt}, {Value: createDate}, {Value: lastStudy}, {Value: studyHistory}, {Value: reviewRound}, {Value: reviewStartDate}, {Value: reviewStandardDate}, {Value: problemPath}, {Value: answerPath}, { $Type: 'UI.DataFieldForAction', Label: '説明を更新', Action: 'AdminService.updateDescription', InvocationGrouping: #Isolated }]
   entity Problems as projection on db.problemLst {
     key problemID, userID, courseID, categoryID, categoryID2, commTxt, status, reviewCnt, createDate, lastStudy, studyHistory, reviewRound, reviewStartDate, reviewStandardDate,
     problemPath, answerPath,
@@ -31,8 +31,6 @@ service AdminService {
   } actions {
     @Common.SideEffects: { TargetProperties: ['in/commTxt'] }
     action updateDescription(@title: '説明' description: String(10000)) returns Problems;
-    @Common.SideEffects: { TargetProperties: ['in/reviewCnt', 'in/studyHistory'] }
-    action resetReview() returns Problems;
     @Common.SideEffects: { TargetProperties: ['in/userID','in/courseID','in/categoryID','in/categoryID2','in/commTxt','in/status','in/reviewCnt','in/createDate','in/lastStudy','in/studyHistory','in/reviewRound','in/reviewStartDate','in/reviewStandardDate','in/problemPath','in/answerPath','in/problemImageUrl','in/answerImageUrl'] }
     action editProblem(
       @title: 'ユーザー' @UI.ParameterDefaultValue: in.userID userID: String(1),
@@ -72,7 +70,10 @@ annotate AdminService.Problems with @(
   UI.SelectionFields: [problemID, userID, courseID, categoryID, categoryID2, commTxt, status, reviewCnt, createDate, lastStudy, studyHistory, reviewRound, reviewStartDate, reviewStandardDate, problemPath, answerPath],
   UI.Facets: [{ $Type: 'UI.ReferenceFacet', Label: '問題', Target: '@UI.FieldGroup#General' }, { $Type: 'UI.ReferenceFacet', Label: '写真', Target: '@UI.FieldGroup#Images' }],
   UI.FieldGroup#General: { Data: [{ Value: problemID }, { Value: userID }, { Value: courseID }, { Value: categoryID }, { Value: categoryID2 }, { Value: commTxt }, { Value: status }, { Value: reviewCnt }, { Value: createDate }, { Value: lastStudy }, { Value: studyHistory }, { Value: reviewRound }, { Value: reviewStartDate }, { Value: reviewStandardDate }, { Value: problemPath }, { Value: answerPath }] },
-  UI.FieldGroup#Images: { Data: [{ Value: problemImageUrl }, { Value: answerImageUrl }] }
+  UI.FieldGroup#Images: { Data: [
+    { Value: problemImageUrl },
+    { Value: answerImageUrl }
+  ] }
 );
 
 annotate AdminService.Problems with {
