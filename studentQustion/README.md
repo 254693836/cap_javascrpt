@@ -2,6 +2,12 @@
 
 自宅のPCで問題・回答写真を登録し、スマートフォンやタブレットから検索・復習するアプリです。BTPや外部への公開は不要です。
 
+## 仕様書
+
+- [システム共通仕様](docs/SPEC.md)
+- [学生課題の仕様](docs/student/SPEC.md)
+- [家庭向け機能の仕様](docs/family/SPEC.md)（将来の機能用）
+
 ## 技術構成
 - SAP CAP Node.js / JavaScript、OData V4
 - OpenUI5（SAPUI5と共通のUI5 Freestyle API）1.136.0 / JavaScript・XML View・Routing
