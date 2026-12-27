@@ -13,17 +13,19 @@
       if(!response.ok)throw new Error('カレンダーを読み込めませんでした。');
       const data=await response.json();if(id!==requestId)return;
       const planned=new Map(data.planned.map(x=>[x.day,x.count])),reviewed=new Map(data.reviewed.map(x=>[x.day,x.count]));
+      let cumulative=data.cumulativeBeforeStart;
       const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       const day=new Date(current);day.setUTCDate(1-day.getUTCDay());
       do {
         const tr=document.createElement('tr');
         for(let i=0;i<7;i++){
           const date=day.toISOString().slice(0,10),td=document.createElement('td');
+          cumulative+=planned.get(date)||0;
           if(day.getUTCMonth()!==month)td.className='otherMonth';
           if(date===today){td.className+=(td.className?' ':'')+'today';td.setAttribute('aria-current','date');}
           const number=document.createElement('span');number.className='calendarDate';number.textContent=String(day.getUTCDate());
           const counts=document.createElement('div');counts.className='calendarCounts';
-          for(const [label,description,value] of [['予','予定',planned.get(date)||0],['済','復習',reviewed.get(date)||0]]){
+          for(const [label,description,value] of [['予','予定',planned.get(date)||0],['累','累計',cumulative],['済','復習',reviewed.get(date)||0]]){
             const line=document.createElement('span'),number=document.createElement('strong');
             line.setAttribute('aria-label',description+value+'件');line.append(document.createTextNode(label));number.textContent=String(value);line.append(number,document.createTextNode('件'));counts.append(line);
           }

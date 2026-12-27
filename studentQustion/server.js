@@ -19,8 +19,10 @@ cds.on('bootstrap', app => {
       if(user!==undefined && (typeof user!=='string' || user.length!==1 || !user.trim()))return res.status(400).json({error:'ユーザーを正しく指定してください。'});
       const filter=user===undefined?'':' AND p.userID = ?',params=user===undefined?dates:[...dates,user];
       const planned=await db.run('SELECT p.reviewStandardDate AS day, COUNT(*) AS count FROM student_problemLst p WHERE p.reviewStandardDate >= ? AND p.reviewStandardDate < ?'+filter+' GROUP BY p.reviewStandardDate',params);
+      const baseParams=user===undefined?[dates[0]]:[dates[0],user];
+      const cumulative=await db.run('SELECT COUNT(*) AS count FROM student_problemLst p WHERE p.reviewStandardDate < ?'+filter,baseParams);
       const reviewed=await db.run('SELECT h.reviewDate AS day, COUNT(DISTINCT h.problemID) AS count FROM student_reviewHistory h JOIN student_problemLst p ON p.problemID = h.problemID WHERE h.reviewDate >= ? AND h.reviewDate < ?'+filter+' GROUP BY h.reviewDate',params);
-      res.set('Cache-Control','no-store').json({month,planned,reviewed});
+      res.set('Cache-Control','no-store').json({month,planned,reviewed,cumulativeBeforeStart:cumulative[0].count});
     } catch(error) {console.error('カレンダー取得エラー:',error);res.status(500).json({error:'カレンダーを読み込めませんでした。'});}
   });
   app.use('/admin-master', express.static(adminRoot, {setHeaders: res => res.set('Cache-Control','no-cache')}));
