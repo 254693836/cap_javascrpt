@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>家庭のマスタ管理</title><link rel="stylesheet" href="style.css"><script defer src="common.js"></script><script defer src="master.js"></script></head>
+<body><header><h1>家庭のマスタ管理</h1><nav><a class="link" href="/family/">ホーム</a></nav></header>
+<main><p id="message" class="message" role="status"></p>
+  <div class="toolbar" id="tabs" aria-label="マスタの種類"><button data-kind="users">ユーザー</button><button data-kind="tiles">タイル</button><button data-kind="links">リンク</button><button data-kind="types">タスク-種類</button><button data-kind="statuses">タスク-ステータス</button><button data-kind="cycles">タスク-周期</button><button data-kind="fixedHistory">固定タスク履歴</button><button data-kind="tasks">タスク</button></div>
+  <section id="listPage" aria-label="一覧画面">
+    <form id="filters" class="card master-filters">
+      <label>検索<input id="search" type="search" placeholder="ID・名称など"></label>
+      <label id="userFilterLabel">ユーザー<select id="userFilter"><option value="">すべて</option></select></label>
+      <div id="taskFilters" class="master-task-filters hidden">
+        <label>タスク名<input name="taskName" type="search"></label>
+        <label>表示順<input name="sortid" type="number" min="0" step="1"></label>
+        <label>種類<select name="taskType"></select></label>
+        <label>周期タイプ<select name="cycleType"></select></label>
+        <label>周期値<input name="cycleValue" type="text"></label>
+        <label>開始日<input name="fromdate" type="date"></label>
+        <label>開始時間<input name="startTime" type="time"></label>
+        <label>終了日<input name="todate" type="date"></label>
+        <label>完了時間<input name="endTime" type="time"></label>
+        <label>完了日付<input name="completedDate" type="date"></label>
+        <label>ステータス<select name="status"></select></label>
+        <label>表示<select name="visible"><option value="">すべて</option><option value="1">表示</option><option value="0">非表示</option></select></label>
+      </div>
+      <label>並び順<select id="sort"></select></label>
+      <label>順序<select id="direction"><option value="asc">昇順</option><option value="desc">降順</option></select></label>
+      <div class="toolbar"><button class="primary">検索</button><button id="clear" type="button">クリア</button></div>
+    </form>
+    <section class="card master-list"><div class="toolbar master-list-heading"><h2 id="listTitle"></h2><span id="count" aria-live="polite"></span><button id="bulkDelete" class="hidden" type="button">ユーザー単位で削除</button><button id="bulkCopy" class="hidden" type="button">ユーザー単位でコピー</button><button id="new" class="primary" type="button">新規</button></div>
+      <div class="master-table-wrap"><table class="master-table"><thead id="tableHead"></thead><tbody id="records"></tbody></table></div>
+      <p id="empty" class="muted hidden">該当するデータはありません。</p>
+      <div class="toolbar master-pages"><button id="previous" type="button">前へ</button><span id="pageInfo" aria-live="polite"></span><button id="next" type="button">次へ</button></div>
+    </section>
+  </section>
+  <section id="detailPage" class="card hidden" aria-label="明細画面"><div class="toolbar"><button id="back" type="button">一覧に戻る</button><h2 id="formTitle">明細</h2></div><form id="form"><div id="fields" class="master-fields"></div><div class="toolbar"><button class="primary">保存</button><button type="button" id="remove">削除</button></div></form></section>
+</main>
+<dialog id="bulkDialog" aria-labelledby="bulkTitle"><form id="bulkForm"><h2 id="bulkTitle"></h2><label id="bulkSourceLabel"><span id="bulkSourceText"></span><select id="bulkSource" required></select></label><label id="bulkTargetLabel"><span>コピー先</span><select id="bulkTarget"></select></label><p id="bulkHint" class="muted">検索条件や表示フラグに関係なく、指定ユーザーのすべてのデータが対象です。</p><p id="bulkError" class="message" role="alert"></p><div class="toolbar"><button id="bulkCancel" type="button">取消</button><button id="bulkSubmit" class="primary" type="submit">実行</button></div></form></dialog>
+</body></html>

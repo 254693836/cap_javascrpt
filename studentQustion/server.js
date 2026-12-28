@@ -3,6 +3,7 @@ const express = require('express');
 const path = require('node:path');
 cds.on('bootstrap', app => {
   require('./srv/images').attach(app);
+  require('./srv/family').attach(app);
   const adminRoot = path.join(__dirname, 'app', 'admin');
   require('./srv/problem-preview').attach(app, path.join(adminRoot, 'StudyNavigation.js'));
   app.get('/admin-master/calendar-data', async (req,res) => {
@@ -39,6 +40,7 @@ cds.on('served', async () => {
       if (!existing.has(name)) await tx.run(`ALTER TABLE student_problemLst ADD COLUMN ${name} ${definition}`);
     }
     const modelSql = cds.compile.to.sql(cds.model);
+    await require('./srv/family').initialize(tx, modelSql);
     const ruleTable=await tx.run("SELECT name FROM sqlite_master WHERE type='table' AND name='student_reviewRule'");
     if(!ruleTable.length){
       const sql=modelSql.find(s=>s.startsWith('CREATE TABLE student_reviewRule '));

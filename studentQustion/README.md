@@ -1,12 +1,14 @@
 # 学生課題記録システム（CAP）
 
-自宅のPCで問題・回答写真を登録し、スマートフォンやタブレットから検索・復習するアプリです。BTPや外部への公開は不要です。
+自宅のPCで学生課題の写真を管理・復習し、家庭用ホームでタスクやカレンダーを利用するアプリです。BTPや外部への公開は不要です。
 
 ## 仕様書
 
 - [システム共通仕様](docs/SPEC.md)
 - [学生課題の仕様](docs/student/SPEC.md)
-- [家庭向け機能の仕様](docs/family/SPEC.md)（将来の機能用）
+- [家庭向け機能の仕様](docs/family/SPEC.md)
+
+家庭用ホームは `http://localhost:4004/family/` から開く。初回は管理者Aさん（ID 1）のパスワードを設定し、その後、家庭用マスタ管理で他のユーザーのパスワードを設定する。家庭用のログインは学生課題や既存マスタ画面へのアクセスを制限しないため、信頼できる家庭内LANで利用する。
 
 ## 技術構成
 - SAP CAP Node.js / JavaScript、OData V4
@@ -20,7 +22,7 @@
 ZIPを展開し、プロジェクト直下に package.json、db、srv、app が来るよう、指定のフォルダに配置する。
 
 ```text
-C:\GGY\BaiduNetdiskWorkspace\Soft\codex\codex_cap\cap_javascrpt\cap_student
+C:\GGY\BaiduNetdiskWorkspace\Soft\codex\codex_cap\cap_javascrpt\cap_javascrpt\studentQustion
 ```
 
 Node.js 22 LTS以降（推奨22または24）を用意する。インストール先で setup.cmd を実行する。
@@ -73,7 +75,9 @@ Remove-NetFirewallRule -DisplayName "CAP Student LAN 4004"
 ```text
 cap_student/
   app/problem-management/webapp/  UI5（画面、コントローラー、ルーティング）
+  app/family/                    家庭用ホーム・カレンダー・マスタ画面
   db/student.cds                 CDSテーブル定義
+  db/family.cds                  家庭用CDSテーブル定義
   db/data/                       初期マスタCSV
   srv/problem-service.cds        OData V4サービス
   srv/problem-service.js         明細更新・復習回数の加算
@@ -162,3 +166,4 @@ ODataサービス	http://192.168.0.109:4004/odata/v4/student/
 - 分類：http://192.168.0.109:4004/$fiori-preview/AdminService/Categories
 - 分類2：http://192.168.0.109:4004/$fiori-preview/AdminService/Categories2
 - ステータス：http://192.168.0.109:4004/$fiori-preview/AdminService/Statuses
+- 家庭用ホームは `http://192.168.0.109:4004/family/
