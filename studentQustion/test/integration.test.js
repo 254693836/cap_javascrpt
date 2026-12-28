@@ -7,6 +7,14 @@ const { spawn } = require('node:child_process');
 const root = path.resolve(__dirname,'..');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jc1sAAAAASUVORK5CYII=','base64');
 let tmp, server, serverEnv, base, logs = '';
+const originalFetch=global.fetch;let studentAdminCookie;
+global.fetch=(url,options={})=>{
+  const target=new URL(String(url),'http://localhost');
+  if(studentAdminCookie&&/^\/(?:odata\/v4\/(?:student|admin)|api\/problems|admin-master|\$fiori-preview\/AdminService)(?:\/|$)/i.test(target.pathname)){
+    const headers=new Headers(options.headers||{});if(!headers.has('cookie'))headers.set('Cookie',studentAdminCookie);options={...options,headers};
+  }
+  return originalFetch(url,options);
+};
 const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
 before(async () => {
   tmp=await fs.mkdtemp(path.join(os.tmpdir(),'cap-student-'));
@@ -52,7 +60,7 @@ before(async () => {
     const port=logs.match(/http:\/\/localhost:(\d+)/)?.[1];
     if(port && port!=='0'){
       base='http://127.0.0.1:'+port;
-      try { if((await fetch(base+'/odata/v4/student/Courses')).ok) return; }catch(_){}
+      try { if((await fetch(base+'/family/api/setup-status')).ok) return; }catch(_){}
     }
     if(server.exitCode!==null)break;
     await wait(100);
@@ -78,6 +86,7 @@ test('家庭用の初期登録、権限、ホーム、一時タスク、マス�
   assert.equal((await post('/login',{userID:'1',password:'wrong-password'})).status,401);
   const login=await post('/login',{userID:'1',password:'test-password-1'});assert.equal(login.status,200);
   const cookie=login.headers.get('set-cookie').split(';')[0], get=path=>request(path,{headers:{Cookie:cookie}});
+  studentAdminCookie=cookie;
   const home=await (await get('/home')).json();assert.equal(home.tiles.length,6);assert.equal(home.links.length,2);assert.equal(home.tasks.length,4);
   for(const [kind,perUser] of [['tiles',7],['links',2]]){
     const rows=(await (await get('/master-list/'+kind+'?limit=100')).json()).rows;
@@ -108,6 +117,26 @@ test('家庭用の初期登録、権限、ホーム、一時タスク、マス�
   assert.equal((await get('/master-list/tasks?sortid=abc')).status,400);assert.equal((await get('/master-list/tasks?fromdate=2026-02-30')).status,400);
   const names=await (await get('/task-names?q='+encodeURIComponent('定のテ'))).json();assert.ok(names.some(t=>t.taskName==='予定のテスト'));
   const studentLogin=await post('/login',{userID:'3',password:'student-password'});const studentCookie=studentLogin.headers.get('set-cookie').split(';')[0];
+  assert.equal((await originalFetch(base+'/odata/v4/student/Problems')).status,401);assert.equal((await originalFetch(base+'/api/problems/abc/image/problem')).status,401);
+  assert.equal((await originalFetch(base+'/student/',{redirect:'manual'})).status,302);
+  assert.equal((await post('/master-user',{userID:'4',userName:'Dさん',userType:'student',userGroup:'1',password:'student-password'},cookie)).status,200);
+  const unmappedLogin=await post('/login',{userID:'4',password:'student-password'});const unmappedCookie=unmappedLogin.headers.get('set-cookie').split(';')[0];
+  const unmapped=await originalFetch(base+'/odata/v4/student/Problems',{headers:{Cookie:unmappedCookie}});assert.equal(unmapped.status,403);assert.match(await unmapped.text(),/対応付け/);
+  const ownID='11111111-1111-4111-8111-111111111111',otherID='22222222-2222-4222-8222-222222222222';
+  const directDB=new (require('better-sqlite3'))(path.join(tmp,'db.sqlite'));try{for(const [id,userID] of [[ownID,'A'],[otherID,'B']])directDB.prepare('INSERT INTO student_problemLst (problemID,userID,courseID,categoryID,problemPath,reviewCnt,status) VALUES (?,?,?,?,?,?,?)').run(id,userID,'01','01','problems/'+id+'Q.png',0,'01');}finally{directDB.close();}
+  await fs.mkdir(path.join(tmp,'uploads','problems'),{recursive:true});await fs.writeFile(path.join(tmp,'uploads','problems',ownID+'Q.png'),png);await fs.writeFile(path.join(tmp,'uploads','problems',otherID+'Q.png'),png);
+  const asStudent=(url,options={})=>originalFetch(base+url,{...options,headers:{...options.headers,Cookie:studentCookie}});
+  const ownList=await asStudent('/odata/v4/student/Problems');assert.equal(ownList.status,200);const ownProblems=(await ownList.json()).value;assert.ok(ownProblems.some(row=>row.problemID===ownID));assert.ok(ownProblems.every(row=>row.userID==='A'));
+  const otherFilter=await asStudent('/odata/v4/student/Problems?$filter='+encodeURIComponent("userID eq 'B'"));assert.deepEqual((await otherFilter.json()).value,[]);
+  assert.equal((await asStudent("/odata/v4/student/Problems('"+otherID+"')")).status,404);assert.equal((await asStudent('/api/problems/'+ownID+'/image/problem')).status,200);assert.equal((await asStudent('/api/problems/'+otherID+'/image/problem')).status,404);
+  const batch=await asStudent('/odata/v4/student/$batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requests:[{id:'1',method:'GET',url:"Problems('"+otherID+"')"}]})});assert.equal(batch.status,200);const batchBody=await batch.json();assert.equal(batchBody.responses[0].status,404);
+  const forbiddenAction=await asStudent('/odata/v4/student/updateProblemDetails',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({problemID:otherID,userID:'A',courseID:'01',categoryID:'01'})});assert.equal(forbiddenAction.status,404);
+  const transfer=await asStudent('/odata/v4/student/updateProblemDetails',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({problemID:ownID,userID:'B',courseID:'01',categoryID:'01'})});assert.equal(transfer.status,403);
+  const foreignForm=form('01','01',false);foreignForm.set('userID','B');assert.equal((await asStudent('/api/problems',{method:'POST',body:foreignForm})).status,403);
+  const imageForm=new FormData();imageForm.append('image',new Blob([png],{type:'image/png'}),'test.png');assert.equal((await asStudent('/api/problems/'+otherID+'/image/problem',{method:'PUT',body:imageForm})).status,404);
+  assert.equal((await asStudent('/odata/v4/admin/Problems')).status,403);assert.equal((await asStudent('/admin-master/calendar-data?month=2026-12')).status,403);
+  const cleanupDB=new (require('better-sqlite3'))(path.join(tmp,'db.sqlite'));try{cleanupDB.prepare('DELETE FROM student_problemLst WHERE problemID IN (?,?)').run(ownID,otherID);}finally{cleanupDB.close();}
+  await fs.unlink(path.join(tmp,'uploads','problems',ownID+'Q.png'));await fs.unlink(path.join(tmp,'uploads','problems',otherID+'Q.png'));
   const recurrenceIDs={};
   for(const [cycleType,cycleValue] of [['daily','1'],['week','月'],['month','31'],['days','3']]){
     const response=await post('/master/tasks',{operation:'create',userID:'3',taskName:'周期テスト'+cycleType,sortid:1,taskType:'loop',cycleType,cycleValue,fromdate:'2026-12-10',status:'new',visible:'X'},cookie);assert.equal(response.status,200);recurrenceIDs[cycleType]=(await response.json()).taskID;
@@ -603,7 +632,7 @@ test('DB削除が失敗した場合は画像を残し、画像削除の失敗は
   for(let i=0;i<200;i++){
     const port=logs.match(/http:\/\/localhost:(\d+)/)?.[1];
     if(port && port!=='0'){
-      try { if((await fetch('http://127.0.0.1:'+port+'/odata/v4/student/Courses')).ok){base='http://127.0.0.1:'+port;break;} } catch(_){}
+      try { if((await fetch('http://127.0.0.1:'+port+'/family/api/setup-status')).ok){base='http://127.0.0.1:'+port;break;} } catch(_){}
     }
     if(server.exitCode!==null)break;
     await wait(100);

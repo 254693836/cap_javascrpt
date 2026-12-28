@@ -5,10 +5,21 @@ const { addReview, japanDateTime } = require('./review-history');
 const { schedule } = require('./review-schedule');
 module.exports = cds.service.impl(function () {
   const { problemLst } = cds.entities('student');
+  const owner=req=>req.http?.req?.familyUser;
+  this.before('READ',this.entities.Problems,req=>{const user=owner(req);if(!user)return req.reject(401,'ログインしてください。');if(user.userGroup!=='admin')req.query.where({userID:user.studentUserID});});
+  this.before('READ',this.entities.Users,req=>{const user=owner(req);if(!user)return req.reject(401,'ログインしてください。');if(user.userGroup!=='admin')req.query.where({userID:user.studentUserID});});
+  async function assertAccess(req,tx,problemID,userID){
+    const user=owner(req);if(!user)fail('ログインしてください。',401);
+    if(user.userGroup==='admin')return;
+    if(userID!==undefined&&userID!==user.studentUserID)fail('他のユーザーには変更できません。',403);
+    const row=await tx.run(SELECT.one.from(problemLst).columns('userID').where({problemID}));
+    if(!row||row.userID!==user.studentUserID)fail('問題が見つかりません。',404);
+  }
   this.on('updateProblemDetails', async req => {
     const { problemID, userID, courseID, categoryID, categoryID2, commTxt } = req.data;
     if (!problemId(problemID)) fail('問題IDが不正です。');
     const tx = cds.tx(req);
+    await assertAccess(req,tx,problemID,userID);
     const row = await tx.run(SELECT.one.from(problemLst).columns('status').where({ problemID }));
     if (!row) fail('問題が見つかりません。', 404);
     await validate(tx, { userID, courseID, categoryID, categoryID2, commTxt, status: row.status });
@@ -22,6 +33,7 @@ module.exports = cds.service.impl(function () {
     const { problemID, userID, courseID, categoryID, categoryID2, commTxt, status } = req.data;
     if (!problemId(problemID)) fail('問題IDが不正です。');
     const tx = cds.tx(req);
+    await assertAccess(req,tx,problemID,userID);
     await validate(tx, { userID, courseID, categoryID, categoryID2, commTxt, status });
     const symbol = { '01': '-', '02': '▲', '03': '★' }[status];
     if (!symbol) fail('復習履歴に対応するステータスを選択してください。');
