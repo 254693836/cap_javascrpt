@@ -7,13 +7,6 @@ const {todayJapan} = require('./validation');
 
 const sessions = new Map();
 const lifetime = 12 * 60 * 60 * 1000;
-async function sessionUser(req){
-  const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('family_session='))?.slice(15),session=sessions.get(token);
-  if(!session||session.expires<Date.now()){if(token)sessions.delete(token);return null;}
-  const db=await cds.connect.to('db'),[user]=await db.run('SELECT userID,userName,userType,userGroup,studentUserID FROM family_Users WHERE userID=? AND delFlag=0',[session.userID]);
-  if(!user){sessions.delete(token);return null;}
-  return {user,token};
-}
 const fields = {
   tiles: ['tileID','userID','sortid','tileName','visible'],
   tasks: ['taskID','userID','taskName','sortid','taskType','cycleType','cycleValue','comment','fromdate','startTime','todate','endTime','completedDate','status','visible'],
@@ -174,14 +167,18 @@ function attach(app) {
     const db=await cds.connect.to('db'), rows=await db.run('SELECT userID,userName,userGroup,passwordHash FROM family_Users WHERE userID=? AND delFlag=0',[String(req.body.userID||'')]);
     if (!rows.length || !verify(req.body.password,rows[0].passwordHash)) problem('ユーザーIDまたはパスワードが違います。',401);
     const token=randomBytes(32).toString('hex');sessions.set(token,{userID:rows[0].userID,expires:Date.now()+lifetime});
-    res.cookie('family_session',token,{httpOnly:true,sameSite:'strict',secure:req.secure,maxAge:lifetime,path:'/'});res.clearCookie('family_session',{path:'/family'});
+    res.cookie('family_session',token,{httpOnly:true,sameSite:'strict',secure:req.secure,maxAge:lifetime,path:'/family'});
     res.json({userID:rows[0].userID,userName:rows[0].userName,userGroup:rows[0].userGroup});
   }));
   router.use(run(async(req,res,next)=>{
-    const session=await sessionUser(req);if(!session)return res.status(401).json({error:'ログインしてください。'});
-    req.familyUser=session.user;req.familyToken=session.token;next();
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('family_session='))?.slice(15);
+    const session=sessions.get(token);
+    if (!session || session.expires<Date.now()) {if(token)sessions.delete(token);return res.status(401).json({error:'ログインしてください。'});}
+    const db=await cds.connect.to('db'), users=await db.run('SELECT userID,userName,userType,userGroup,studentUserID FROM family_Users WHERE userID=? AND delFlag=0',[session.userID]);
+    if (!users.length) {sessions.delete(token);return res.status(401).json({error:'ログインしてください。'});}
+    req.familyUser=users[0];req.familyToken=token;next();
   }));
-  router.post('/logout',(req,res)=>{sessions.delete(req.familyToken);res.clearCookie('family_session',{path:'/'});res.clearCookie('family_session',{path:'/family'});res.json({ok:true});});
+  router.post('/logout',(req,res)=>{sessions.delete(req.familyToken);res.clearCookie('family_session',{path:'/family'});res.json({ok:true});});
   router.get('/me',(req,res)=>res.json(req.familyUser));
   router.get('/users',run(async(req,res)=>{const db=await cds.connect.to('db');res.json(await db.run('SELECT userID,userName,userType,userGroup,studentUserID,delFlag FROM family_Users ORDER BY userID'));}));
   router.get('/student-users',run(async(req,res)=>{const db=await cds.connect.to('db');res.json(await db.run('SELECT userID,userName FROM student_User WHERE delFlag=0 ORDER BY userID'));}));
@@ -495,4 +492,4 @@ function attach(app) {
   app.use('/family/api',router);
   app.use('/family',express.static(path.join(__dirname,'..','app','family'),{setHeaders:res=>res.set('Cache-Control','no-cache')}));
 }
-module.exports={attach,initialize,sessionUser};
+module.exports={attach,initialize};

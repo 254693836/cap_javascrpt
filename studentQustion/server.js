@@ -2,26 +2,8 @@ const cds = require('@sap/cds');
 const express = require('express');
 const path = require('node:path');
 cds.on('bootstrap', app => {
-  const family=require('./srv/family');
-  app.use(async(req,res,next)=>{
-    const adminPath=/^\/(?:odata\/v4\/admin|admin-master|\$fiori-preview\/AdminService)(?:\/|$)/i.test(req.path);
-    const studentPage=/^\/student\/?(?:index\.html)?$/i.test(req.path);
-    const studentPath=studentPage||/^\/(?:odata\/v4\/student|api\/problems)(?:\/|$)/i.test(req.path);
-    if(!adminPath&&!studentPath)return next();
-    try{
-      const session=await family.sessionUser(req);
-      if(!session){if(studentPage&&req.method==='GET'&&req.accepts('html'))return res.redirect('/family/');return res.status(401).json({error:{message:'家庭のホームでログインしてください。'}});}
-      req.familyUser=session.user;
-      if(adminPath&&session.user.userGroup!=='admin')return res.status(403).json({error:{message:'管理者のみ利用できます。'}});
-      if(studentPath&&session.user.userGroup!=='admin'){
-        const db=await cds.connect.to('db');
-        if(!session.user.studentUserID||!(await db.run('SELECT userID FROM student_User WHERE userID=? AND delFlag=0',[session.user.studentUserID])).length)return res.status(403).send('学生課題のユーザーが設定されていません。管理者に対応付けを依頼してください。');
-      }
-      next();
-    }catch(error){next(error);}
-  });
   require('./srv/images').attach(app);
-  family.attach(app);
+  require('./srv/family').attach(app);
   const adminRoot = path.join(__dirname, 'app', 'admin');
   require('./srv/problem-preview').attach(app, path.join(adminRoot, 'StudyNavigation.js'));
   app.get('/admin-master/calendar-data', async (req,res) => {

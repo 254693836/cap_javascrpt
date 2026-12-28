@@ -24,7 +24,7 @@ sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel"], function(
       const m=this.model();
       try{this.busy(true); const [users,courses,statuses,categories2]=await Promise.all([api.users(),api.courses(),api.statuses(),api.categories2()]); m.setSizeLimit(100000);
         m.setProperty("/users",users);
-        if(!this.defaultUserApplied){m.setProperty("/filter/userID",users.find(x=>x.defalut==='X')?.userID||(users.length===1?users[0].userID:""));this.defaultUserApplied=true;}
+        if(!this.defaultUserApplied){m.setProperty("/filter/userID",users.find(x=>x.defalut==='X')?.userID||"");this.defaultUserApplied=true;}
         m.setProperty("/categories2",[{categoryID2:"",categoryName:"すべて"},...categories2]);
         m.setProperty("/courses",[{courseID:"",courseName:"すべて"},...courses]); m.setProperty("/statuses",[{statusID:"",statusName:"すべて"},...statuses]);
         await this.loadCategories(); await this.search();

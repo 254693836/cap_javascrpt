@@ -9,7 +9,7 @@ sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/Mess
     load: async function() {
       try {
         this.busy(true); const m=this.model(), [users,courses,categories2]=await Promise.all([api.users(),api.courses(),api.categories2()]);
-        m.setProperty("/users",users);m.setProperty("/userID",users.find(x=>x.defalut==='X')?.userID || (users.length===1?users[0].userID:""));
+        m.setProperty("/users",users);m.setProperty("/userID",users.find(x=>x.defalut==='X')?.userID || "");
         m.setProperty("/courses",courses); m.setProperty("/categories2",categories2);
         const courseID=courses.find(x=>x.defalut==='X')?.courseID || "";
         m.setProperty("/courseID",courseID);m.setProperty("/categoryID2",categories2.find(x=>x.defalut==='X')?.categoryID2 || "");

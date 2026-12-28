@@ -26,9 +26,7 @@ function attach(app) {
     const files = [];
     let committed = false;
     try {
-      const { courseID, categoryID, categoryID2, commTxt = '' } = req.body;
-      const user=req.familyUser;let userID=req.body.userID;
-      if(user?.userGroup!=='admin'){if(userID&&userID!==user?.studentUserID)fail('他のユーザーには登録できません。',403);userID=user?.studentUserID;}
+      const { userID, courseID, categoryID, categoryID2, commTxt = '' } = req.body;
       const p = req.files?.problem?.[0], a = req.files?.answer?.[0];
       if (!p) fail('問題画像を選択してください。');
       const pType = imageType(p.buffer, p.originalname), aType = a && imageType(a.buffer, a.originalname);
@@ -80,7 +78,6 @@ function attach(app) {
       await cds.tx(async tx => {
         const row = await tx.run(SELECT.one.from(cds.entities('student').problemLst).where({ problemID:id }));
         if (!row) fail('問題が見つかりません。',404);
-        if(req.familyUser?.userGroup!=='admin'&&row.userID!==req.familyUser?.studentUserID)fail('問題が見つかりません。',404);
         try { backup = await fs.readFile(dest); } catch (error) { if (error.code !== 'ENOENT') throw error; }
         await fs.rename(temp, dest); temp = null; replaced = true;
         await tx.run(UPDATE(cds.entities('student').problemLst).set({ [field]: relative }).where({ problemID:id }));
@@ -102,7 +99,6 @@ function attach(app) {
       const { id,kind } = req.params;
       if (!problemId(id) || !['problem','answer'].includes(kind)) fail('画像が見つかりません。',404);
       const row = await cds.run(SELECT.one.from(cds.entities('student').problemLst).where({ problemID:id }));
-      if(row&&req.familyUser?.userGroup!=='admin'&&row.userID!==req.familyUser?.studentUserID)fail('問題が見つかりません。',404);
       const rel = row && row[kind === 'problem' ? 'problemPath' : 'answerPath'];
       if (!rel) fail('画像が登録されていません。',404);
       const dest = fileLocation(rel,kind === 'problem' ? 'problems' : 'answers',id);
