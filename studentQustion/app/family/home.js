@@ -47,6 +47,7 @@ function fixedTaskStatus(task,history,today){
   return valid?history.status:'new';
 }
 function fixedTaskVisible(task,history,today){
+  if(task.todate&&task.todate<today)return false;
   if(!task.fromdate)return true;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(task.fromdate))return false;
   const days=(Date.parse(task.fromdate+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000;
@@ -81,7 +82,7 @@ function todayTasks(tasks,history,today){
   const seen=new Set(),rows=[];
   for(const task of tasks){
     if(seen.has(task.taskID))continue;
-    const include=['important','once'].includes(task.taskType)?task.fromdate===today:task.taskType==='loop'&&((task.fromdate&&task.fromdate<=today)||history.some(entry=>entry.taskID===task.taskID&&entry.changeDate===today));
+    const include=['important','once'].includes(task.taskType)?task.fromdate===today:task.taskType==='loop'&&(!task.todate||task.todate>=today)&&((task.fromdate&&task.fromdate<=today)||history.some(entry=>entry.taskID===task.taskID&&entry.changeDate===today));
     if(include){seen.add(task.taskID);rows.push(task);}
   }
   return rows;

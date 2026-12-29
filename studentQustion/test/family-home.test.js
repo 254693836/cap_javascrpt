@@ -36,6 +36,8 @@ test('固定タスクは周期ごとの期限と未完了の過去予定で表�
   assert.equal(visible(task('days','2026-12-31','3'),null,today),true);assert.equal(visible(task('days','2027-01-01','3'),null,today),false);
   assert.equal(visible(task('daily','2026-12-27'),null,today),true);assert.equal(visible(task('daily','2026-12-27'),{changeDate:today,status:'over'},today),false);
   assert.equal(visible(task('daily',null),null,today),true);
+  assert.equal(visible({...task('daily','2026-12-28'),todate:'2026-12-28'},null,today),true);
+  assert.equal(visible({...task('daily','2026-12-27'),todate:'2026-12-27'},null,today),false);
 });
 test('固定タスクの完了時に次の日付を周期ごとに計算する',()=>{
   const source=fs.readFileSync(path.join(__dirname,'../srv/family.js'),'utf8').replace(/\r\n/g,'\n');
@@ -56,6 +58,8 @@ test('当日タスクを種類と履歴から集めタスクIDの重複を除く
   const today='2026-12-28',rows=[{taskID:1,taskType:'important',fromdate:today},{taskID:2,taskType:'once',fromdate:today},{taskID:3,taskType:'once',fromdate:'2026-12-27'},{taskID:4,taskType:'loop',fromdate:'2026-12-27'},{taskID:5,taskType:'loop',fromdate:'2027-01-04'},{taskID:6,taskType:'loop',fromdate:'2027-01-04'},{taskID:4,taskType:'loop',fromdate:today}];
   const history=[{taskID:4,changeDate:today},{taskID:5,changeDate:today},{taskID:6,changeDate:'2026-12-27'}];
   assert.deepEqual(Array.from(fn(rows,history,today),row=>row.taskID),[1,2,4,5]);
+  assert.equal(fn([{taskID:7,taskType:'loop',fromdate:'2026-12-20',todate:'2026-12-27'}],[{taskID:7,changeDate:today}],today).length,0);
+  assert.equal(fn([{taskID:7,taskType:'loop',fromdate:'2026-12-20',todate:today}],[],today).length,1);
 });
 
 test('重要・臨時予約を2行で表示し、完了操作を反映する',async()=>{

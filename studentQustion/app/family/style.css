@@ -67,6 +67,7 @@ dialog { width: min(90vw,480px); border: 0; border-radius: .5rem; } dialog::back
 .master-user-group { border: 1px solid #b7c8d9; border-radius: .35rem; padding: .4rem .6rem; margin: .5rem 0; }
 .master-user-choice { display: inline-flex; align-items: center; gap: .3rem; margin: .25rem .75rem .25rem 0; }
 .task-date-picker { min-width: 0; border: 1px solid #b7c8d9; border-radius: .35rem; padding: .5rem; margin: .5rem 0; }
+.master-fields label[hidden], .task-date-picker[hidden] { display: none; }
 .task-date-toolbar { justify-content: space-between; }
 .task-date-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .15rem; text-align: center; margin-top: .4rem; }
 .task-date-grid button { padding: .35rem 0; min-width: 0; }

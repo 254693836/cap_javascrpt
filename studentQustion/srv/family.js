@@ -20,6 +20,7 @@ const photoRoot=path.resolve(process.env.STUDENT_UPLOAD_DIR||path.join(__dirname
 const photoUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024,files:1,fields:1,fieldSize:65536}}).single('photo');
 function taskPayload(req){if(!req.is('multipart/form-data'))return req.body;try{const data=JSON.parse(req.body.payload);if(!data||Array.isArray(data)||typeof data!=='object')throw new Error();return data;}catch{problem('入力内容が不正です。');}}
 function taskPhotoFile(relative,id){if(typeof relative!=='string'||!new RegExp('^task/'+id+'(?:-[0-9a-f-]{36})?\\.(jpg|png)$').test(relative))problem('写真が見つかりません。',404);return path.join(photoRoot,relative);}
+function checkTaskDeletable(row){if(row?.visible&&row.fromdate&&row.fromdate<todayJapan())problem('開始日が過去で表示中のタスクは削除できません。表示をオフにしてください。');}
 async function writeTaskPhoto(tx,file,id,created,retired,backups){
   if(!file)return;
   const [old]=await tx.run('SELECT photoPath FROM family_Tasks WHERE taskID=?',[id]);
@@ -294,6 +295,7 @@ function attach(app) {
       const taskHistory=new Map(history.filter(h=>h.taskID===task.taskID).map(h=>[h.changeDate,h.status]));
       for(let date=new Date(first);date<next;date.setUTCDate(date.getUTCDate()+1)){
         const day=date.toISOString().slice(0,10),hasHistory=taskHistory.has(day);
+        if(task.todate&&day>task.todate)continue;
         if(hasHistory||fixedOccurrence(task,day))entries.push({...task,calendarDate:day,historyStatus:hasHistory?taskHistory.get(day):null});
       }
     }
@@ -439,6 +441,7 @@ function attach(app) {
     if ((!autoTask && (!Number.isSafeInteger(Number(data[keys[0]])) || Number(data[keys[0]])<1)) || !targetUsers.length || targetUsers.length>100 || targetUsers.some(id=>typeof id!=='string'||!id.trim()||id.length>10)) problem('IDとユーザーを入力してください。');
     if (kind==='tiles' && (!data.tileName || !Number.isInteger(Number(data.sortid))))problem('タイル名と順番を入力してください。');
     if (kind==='tasks' && (!data.taskName || !['important','once','loop'].includes(data.taskType)))problem('タスク名と種類を入力してください。');
+    if(kind==='tasks'&&data.taskType!=='once'&&targetDates.length>1)problem('開始日を複数選択できるのは種類が一時のタスクのみです。');
     if (kind==='tasks' && (!targetDates.length||targetDates.length>100||targetDates.some(date=>typeof date!=='string'||!validDate(date))||targetUsers.length*targetDates.length>100))problem('開始日を正しく入力してください。一度に登録できるタスクは100件までです。');
     if (kind==='tasks' && ((data.todate && !validDate(data.todate)) || (data.todate && targetDates.some(date=>data.todate<date))))problem('終了日はすべての開始日以降にしてください。');
     if (kind==='tasks' && data.completedDate && !validDate(data.completedDate))problem('完了日付を正しく入力してください。');
@@ -495,13 +498,30 @@ function attach(app) {
     res.json(taskIDs.length?{ok:true,taskID:taskIDs[0],taskIDs}:{ok:true});
   }
   router.post('/master/:kind',photoUpload,run((req,res)=>saveMaster(req,res)));
+  router.post('/master-tasks/delete',run(async(req,res)=>{
+    const ids=req.body?.taskIDs;
+    if(!Array.isArray(ids)||!ids.length||ids.length>100||ids.some(id=>!Number.isSafeInteger(id)||id<1)||new Set(ids).size!==ids.length)problem('削除するタスクを正しく選択してください。');
+    const db=await cds.connect.to('db'),photos=[];
+    await db.tx(async tx=>{
+      for(const id of ids){
+        const [row]=await tx.run('SELECT photoPath,fromdate,visible FROM family_Tasks WHERE taskID=?',[id]);
+        if(!row)problem('選択したタスクが見つかりません。一覧を更新して選び直してください。',409);
+        checkTaskDeletable(row);
+        if(row.photoPath){try{photos.push(taskPhotoFile(row.photoPath,id));}catch(error){console.error('タスク写真パス不正:',error.message);}}
+        await tx.run('DELETE FROM family_Links WHERE taskID=?',[id]);
+        await tx.run('DELETE FROM family_FixedTaskHistory WHERE taskID=?',[id]);
+        await tx.run('DELETE FROM family_Tasks WHERE taskID=?',[id]);
+      }
+    });
+    await discardPhotos(photos);res.json({ok:true,count:ids.length});
+  }));
   router.delete('/master/:kind',run(async(req,res)=>{
     const kind=req.params.kind,table=tables[kind];if(!table)problem('対象が不正です。',404);
     if(kind==='tiles')problem('タイルは削除できません。',403);
     const id=Number(req.query.id), userID=String(req.query.userID||'');if(!Number.isSafeInteger(id)||id<1)problem('IDが不正です。');
     const db=await cds.connect.to('db'), key=fields[kind][0];let oldPhoto;
     await db.tx(async tx=>{
-      if(kind==='tasks'){const [row]=await tx.run('SELECT photoPath FROM family_Tasks WHERE taskID=?',[id]);if(row?.photoPath){try{oldPhoto=taskPhotoFile(row.photoPath,id);}catch(error){console.error('タスク写真パス不正:',error.message);}}await tx.run('DELETE FROM family_Links WHERE taskID=?',[id]);await tx.run('DELETE FROM family_FixedTaskHistory WHERE taskID=?',[id]);}
+      if(kind==='tasks'){const [row]=await tx.run('SELECT photoPath,fromdate,visible FROM family_Tasks WHERE taskID=?',[id]);checkTaskDeletable(row);if(row?.photoPath){try{oldPhoto=taskPhotoFile(row.photoPath,id);}catch(error){console.error('タスク写真パス不正:',error.message);}}await tx.run('DELETE FROM family_Links WHERE taskID=?',[id]);await tx.run('DELETE FROM family_FixedTaskHistory WHERE taskID=?',[id]);}
       await tx.run(`DELETE FROM ${table} WHERE ${key}=?${kind==='tasks'?'':' AND userID=?'}`,kind==='tasks'?[id]:[id,userID]);
     });if(oldPhoto)await discardPhotos([oldPhoto]);res.json({ok:true});
   }));
