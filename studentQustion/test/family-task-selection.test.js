@@ -4,6 +4,13 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
+test('管理者がマスタ管理を開くと新規登録を表示する',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../app/family/master.js'),'utf8');
+  const startup=source.slice(source.lastIndexOf('currentUser().then('));const calls=[];
+  const context={currentUser:async()=>({userGroup:'admin'}),loadLookups:async()=>calls.push('lookups'),setupFilters:()=>calls.push('filters'),loadList:async()=>calls.push('list'),showDetail:row=>calls.push(row===null?'create':'detail'),message:error=>{throw error;}};
+  await vm.runInNewContext(startup,context);assert.deepEqual(calls,['lookups','filters','list','create']);
+});
+
 test('タスク一覧で複数選択し、ページ更新で選択を解除する',async()=>{
   class Element{
     constructor(tag){this.tag=tag;this.children=[];this.events={};this.classList={toggle(){}};}

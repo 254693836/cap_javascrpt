@@ -22,7 +22,7 @@
 ZIPを展開し、プロジェクト直下に package.json、db、srv、app が来るよう、指定のフォルダに配置する。
 
 ```text
-C:\GGY\BaiduNetdiskWorkspace\Soft\codex\codex_cap\cap_javascrpt\cap_javascrpt\studentQustion
+C:\xxxxxxxxxxxxxx\cap_javascrpt\studentQustion
 ```
 
 Node.js 22 LTS以降（推奨22または24）を用意する。インストール先で setup.cmd を実行する。
@@ -152,18 +152,19 @@ ODataサービス	http://localhost:4004/odata/v4/student/
 
 #######################################################
 画面	URL
-CAPトップページ	http://192.168.0.109:4004/
-一覧画面	http://192.168.0.109:4004/student/
-登録画面	http://192.168.0.109:4004/student/#/register
-明細画面	http://192.168.0.109:4004/student/#/problem/{problemID}
-ODataサービス	http://192.168.0.109:4004/odata/v4/student/
+CAPトップページ	http://192.168.0.xxx:4004/
+一覧画面	http://192.168.0.xxx:4004/student/
+登録画面	http://192.168.0.xxx:4004/student/#/register
+明細画面	http://192.168.0.xxx:4004/student/#/problem/{problemID}
+ODataサービス	http://192.168.0.xxx:4004/odata/v4/student/
 
-テーブル管理用プレビュー（PC自身で利用する場合。携帯からは 192.168.0.109 をPCのIPアドレスに変更）：
+テーブル管理用プレビュー（PC自身で利用する場合。携帯からは 192.168.0.xxx をPCのIPアドレスに変更）：
 
-- ユーザー：http://192.168.0.109:4004/$fiori-preview/AdminService/Users
-- 問題：http://192.168.0.109:4004/$fiori-preview/AdminService/Problems
-- 科目：http://192.168.0.109:4004/$fiori-preview/AdminService/Courses
-- 分類：http://192.168.0.109:4004/$fiori-preview/AdminService/Categories
-- 分類2：http://192.168.0.109:4004/$fiori-preview/AdminService/Categories2
-- ステータス：http://192.168.0.109:4004/$fiori-preview/AdminService/Statuses
-- 家庭用ホームは `http://192.168.0.109:4004/family/
+- ユーザー：http://192.168.0.xxx:4004/$fiori-preview/AdminService/Users
+- 問題：http://192.168.0.xxx:4004/$fiori-preview/AdminService/Problems
+- 科目：http://192.168.0.xxx:4004/$fiori-preview/AdminService/Courses
+- 分類：http://192.168.0.xxx:4004/$fiori-preview/AdminService/Categories
+- 分類2：http://192.168.0.xxx:4004/$fiori-preview/AdminService/Categories2
+- ステータス：http://192.168.0.xxx:4004/$fiori-preview/AdminService/Statuses
+- 家庭用ホームは `http://192.168.0.xxx:4004/family/
+- 家庭用マスタ管理は `http://192.168.0.xxx:4004/family/master.html

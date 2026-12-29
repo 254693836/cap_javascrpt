@@ -70,7 +70,7 @@ test('重要・臨時予約を2行で表示し、完了操作を反映する',as
     addEventListener(name,handler){this.events[name]=handler;}
     setAttribute(name,value){this[name]=value;}
   }
-  const ids=['login','home','navigation','homeTitle','homeUserFilterLabel','homeUserFilter','masterLink','topLinks','bottomLinks','tiles','loginForm','logout','addTask','cancelTask','taskName','taskForm'];
+  const ids=['login','home','navigation','homeTitle','homeUserFilterLabel','homeUserFilter','topLinks','bottomLinks','tiles','loginForm','logout','addTask','cancelTask','taskName','taskForm'];
   const elements=Object.fromEntries(ids.map(id=>[id,new Element(id)]));
   const document={getElementById:id=>elements[id],createElement:tag=>new Element(tag),title:''};
   const tasks=[

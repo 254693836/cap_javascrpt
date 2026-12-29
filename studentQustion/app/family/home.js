@@ -137,7 +137,6 @@ async function showHome(){
   homeStatuses=data.statuses||[];$('login').classList.add('hidden');$('home').classList.remove('hidden');$('navigation').classList.remove('hidden');updateHomeTitle();
   $('homeUserFilterLabel').classList.toggle('hidden',me.userGroup!=='admin');
   if(me.userGroup==='admin'){const all=text('option','すべて');all.value='';$('homeUserFilter').replaceChildren(all,...(data.users||[]).map(user=>{const option=text('option',user.userName);option.value=user.userID;return option;}));$('homeUserFilter').value=homeUser;}
-  $('masterLink').classList.toggle('hidden',me.userGroup!=='admin');
   for(const level of ['top','bottom']) {const area=$(level+'Links');area.replaceChildren();for(const link of data.links.filter(x=>x.displayLevel===level&&['web','openweb'].includes(x.linkType)))area.appendChild(makeLink(link));}
   const container=$('tiles');container.replaceChildren();
   for(const tile of data.tiles){

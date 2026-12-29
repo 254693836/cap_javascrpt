@@ -11,7 +11,7 @@ const defs={
 };
 defs.tasks.columns.push(['photoPath','写真']);defs.tasks.fields.push(['photoPath','写真','photo']);
 const pageSize=25,$=id=>document.getElementById(id);
-let kind='users',users=[],students=[],taskMasters={types:[],statuses:[],cycles:[]},selected=null,offset=0,total=0,dirty=false,loadSequence=0,bulkAction=null,taskPhotoPicker=null,taskDatePicker=null;
+let kind='tasks',users=[],students=[],taskMasters={types:[],statuses:[],cycles:[]},selected=null,offset=0,total=0,dirty=false,loadSequence=0,bulkAction=null,taskPhotoPicker=null,taskDatePicker=null;
 let query={q:'',userID:'',sort:'userID',dir:'asc'};
 const selectedTaskIDs=new Set();
 
@@ -42,7 +42,7 @@ function showDetail(row){
       for(const [value,title] of choices){const choice=option(value,title);if(type==='cycleType'&&!value)choice.disabled=true;input.appendChild(choice);}
     } else {input=document.createElement('input');input.type=type==='check'?'checkbox':type;if(type==='number')input.min=['sortid','beforeDays','afterDays'].includes(name)?'0':'1';}
     input.name=name;
-    if(type==='check')input.checked=name==='visible'?!row||!!row[name]:!!row?.[name];else if(type==='cycleType'&&!row?.[name])input.value='';else if(type==='linkType'&&row?.linkType==='file')input.value='';else if(row?.[name]!=null)input.value=row[name];else if(name==='sortid')input.value='1';
+    if(type==='check')input.checked=name==='visible'?!row||!!row[name]:!!row?.[name];else if(kind==='tasks'&&name==='taskType'&&!row)input.value='once';else if(type==='cycleType'&&!row?.[name])input.value='';else if(type==='linkType'&&row?.linkType==='file')input.value='';else if(row?.[name]!=null)input.value=row[name];else if(name==='sortid')input.value='1';
     if(row && (name===def.id || (kind==='fixedHistory'&&name==='changeDate') || (name==='userID' && ['tiles','links'].includes(kind))))input.disabled=true;
     if(name==='password'){input.autocomplete='new-password';if(!row)input.required=true;}
     if([def.id,'userName','userType','userGroup','tileName','taskName','linkName','linkTarget','sortid'].includes(name)||(kind==='links'&&name==='linkType')||(kind==='tasks'&&name==='fromdate')||(kind==='fixedHistory'&&['changeDate','status'].includes(name)))input.required=true;
@@ -171,4 +171,4 @@ $('remove').addEventListener('click',async()=>{
     showList();await loadLookups();setupUserFilter();await loadList();message('削除しました。');
   }catch(error){message(error);}
 });
-currentUser().then(async user=>{if(!user)return;if(user.userGroup!=='admin'){message('管理者のみ利用できます。');$('listPage').classList.add('hidden');$('tabs').classList.add('hidden');return;}await loadLookups();setupFilters();await loadList();}).catch(message);
+currentUser().then(async user=>{if(!user)return;if(user.userGroup!=='admin'){message('管理者のみ利用できます。');$('listPage').classList.add('hidden');$('tabs').classList.add('hidden');return;}await loadLookups();setupFilters();await loadList();showDetail(null);}).catch(message);
