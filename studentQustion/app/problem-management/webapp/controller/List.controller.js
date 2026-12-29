@@ -67,6 +67,7 @@ sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel"], function(
     onSearch:async function(){try{this.busy(true);await this.search();}catch(e){this.error(e);}finally{this.busy(false);}},
     onClear:async function(){this.model().setProperty("/filter",blank(false)); await this.onCourse(); await this.onSearch();},
     onRegister:function(){this.router().navTo("register");},
+    onHome:function(){window.location.assign("/family/");},
     onOpen:function(event){
       const id=event.getSource().getBindingContext().getProperty("problemID");
       this.getOwnerComponent().getModel("session").setProperty("/reviewOrder",this.model().getProperty("/rows").map(x=>x.problemID));

@@ -1,6 +1,6 @@
 <mvc:View xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" controllerName="student.problem.controller.List">
- <Page title="学生課題記録システム">
-  <headerContent><Button text="新規登録" icon="sap-icon://add" type="Emphasized" press=".onRegister"/></headerContent>
+ <Page title="課題記録">
+  <headerContent><Button text="新規登録" icon="sap-icon://add" type="Emphasized" press=".onRegister"/><Button text="ホーム" icon="sap-icon://home" press=".onHome"/></headerContent>
   <content><VBox class="studentContent" width="100%">
    <FlexBox wrap="Wrap" class="studentFilter">
     <VBox><CheckBox text="推薦復習" selected="{/filter/recommended}"/></VBox>

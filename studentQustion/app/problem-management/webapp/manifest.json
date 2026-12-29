@@ -1,6 +1,6 @@
 {
  "_version": "1.65.0",
- "sap.app": {"id":"student.problem","type":"application","title":"学生課題記録システム","applicationVersion":{"version":"1.0.0"}},
+ "sap.app": {"id":"student.problem","type":"application","title":"課題記録","applicationVersion":{"version":"1.0.0"}},
  "sap.ui": {"technology":"UI5","deviceTypes":{"desktop":true,"tablet":true,"phone":true}},
  "sap.ui5": {
    "rootView":{"viewName":"student.problem.view.App","type":"XML","id":"root","async":true},
