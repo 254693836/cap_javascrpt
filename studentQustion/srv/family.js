@@ -2,17 +2,33 @@
 const cds = require('@sap/cds');
 const express = require('express');
 const path = require('node:path');
-const {randomBytes, scryptSync, timingSafeEqual} = require('node:crypto');
+const fs = require('node:fs/promises');
+const multer = require('multer');
+const {randomBytes, randomUUID, scryptSync, timingSafeEqual} = require('node:crypto');
+const {imageType} = require('./images');
 const {todayJapan} = require('./validation');
 
 const sessions = new Map();
 const lifetime = 12 * 60 * 60 * 1000;
 const fields = {
   tiles: ['tileID','userID','sortid','tileName','visible'],
-  tasks: ['taskID','userID','taskName','sortid','taskType','cycleType','cycleValue','comment','fromdate','startTime','todate','endTime','completedDate','status','visible'],
+  tasks: ['taskID','userID','taskName','photoPath','sortid','taskType','cycleType','cycleValue','comment','fromdate','startTime','todate','endTime','completedDate','status','visible'],
   links: ['linkID','userID','linkName','sortid','displayLevel','linkType','linkTarget','visible','taskID']
 };
 const tables = {tiles:'family_Tiles',tasks:'family_Tasks',links:'family_Links'};
+const photoRoot=path.resolve(process.env.STUDENT_UPLOAD_DIR||path.join(__dirname,'..','uploads'));
+const photoUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024,files:1,fields:1,fieldSize:65536}}).single('photo');
+function taskPayload(req){if(!req.is('multipart/form-data'))return req.body;try{const data=JSON.parse(req.body.payload);if(!data||Array.isArray(data)||typeof data!=='object')throw new Error();return data;}catch{problem('入力内容が不正です。');}}
+function taskPhotoFile(relative,id){if(typeof relative!=='string'||!new RegExp('^task/'+id+'-[0-9a-f-]{36}\\.(jpg|png)$').test(relative))problem('写真が見つかりません。',404);return path.join(photoRoot,relative);}
+async function writeTaskPhoto(tx,file,id,created,retired){
+  if(!file)return;
+  const {ext}=imageType(file.buffer,file.originalname),relative=`task/${id}-${randomUUID()}.${ext}`,target=taskPhotoFile(relative,id);
+  await fs.mkdir(path.dirname(target),{recursive:true});const handle=await fs.open(target,'wx');created.push(target);try{await handle.writeFile(file.buffer);}finally{await handle.close();}
+  const [old]=await tx.run('SELECT photoPath FROM family_Tasks WHERE taskID=?',[id]);
+  await tx.run('UPDATE family_Tasks SET photoPath=? WHERE taskID=?',[relative,id]);
+  if(old?.photoPath)retired.push(taskPhotoFile(old.photoPath,id));
+}
+async function discardPhotos(files){await Promise.all(files.map(file=>fs.unlink(file).catch(error=>{if(error.code!=='ENOENT')console.error('タスク写真削除エラー:',error.message);})));}
 function passwordHash(password) { const salt=randomBytes(16).toString('hex'); return `${salt}:${scryptSync(password,salt,32).toString('hex')}`; }
 function verify(password, stored) {
   if (!stored || typeof password !== 'string' || password.length > 256) return false;
@@ -110,7 +126,7 @@ async function initialize(tx, sql) {
     await tx.run('INSERT INTO family_AppMigrations (name) VALUES (?)',['taskStatusCodesV1']);
   }
   const taskColumns = new Set((await tx.run('PRAGMA table_info(family_Tasks)')).map(column=>column.name));
-  for (const name of ['startTime','endTime','completedDate','cycleType','cycleValue']) if(!taskColumns.has(name)) await tx.run(`ALTER TABLE family_Tasks ADD COLUMN ${name} TEXT`);
+  for (const name of ['startTime','endTime','completedDate','cycleType','cycleValue','photoPath']) if(!taskColumns.has(name)) await tx.run(`ALTER TABLE family_Tasks ADD COLUMN ${name} TEXT`);
   if(!(await tx.run('SELECT name FROM family_AppMigrations WHERE name=?',['dailyCycleValueV1'])).length){
     await tx.run("UPDATE family_Tasks SET cycleValue='1' WHERE taskType='loop' AND cycleType='daily' AND COALESCE(cycleValue,'')=''");
     await tx.run('INSERT INTO family_AppMigrations (name) VALUES (?)',['dailyCycleValueV1']);
@@ -182,6 +198,13 @@ function attach(app) {
   router.get('/me',(req,res)=>res.json(req.familyUser));
   router.get('/users',run(async(req,res)=>{const db=await cds.connect.to('db');res.json(await db.run('SELECT userID,userName,userType,userGroup,studentUserID,delFlag FROM family_Users ORDER BY userID'));}));
   router.get('/student-users',run(async(req,res)=>{const db=await cds.connect.to('db');res.json(await db.run('SELECT userID,userName FROM student_User WHERE delFlag=0 ORDER BY userID'));}));
+  router.get('/tasks/:id/photo',run(async(req,res,next)=>{
+    const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)problem('写真が見つかりません。',404);
+    const db=await cds.connect.to('db'),[task]=await db.run('SELECT userID,photoPath FROM family_Tasks WHERE taskID=?',[id]);
+    if(!task||!task.photoPath||(req.familyUser.userGroup!=='admin'&&task.userID!==req.familyUser.userID))problem('写真が見つかりません。',404);
+    const target=taskPhotoFile(task.photoPath,id);res.set('Cache-Control','no-store').set('X-Content-Type-Options','nosniff');
+    res.sendFile(target,error=>{if(error&&!res.headersSent)next(Object.assign(new Error('写真が見つかりません。'),{status:404}));});
+  }));
   router.get('/task-masters',run(async(req,res)=>{const db=await cds.connect.to('db');const [types,statuses,cycles]=await Promise.all(['TaskTypes','TaskStatuses','TaskCycles'].map(name=>db.run(`SELECT * FROM family_${name} ORDER BY sortid,code`)));res.json({types,statuses,cycles});}));
   router.post('/tasks/:id/fixed-status',run(async(req,res)=>{
     const taskID=Number(req.params.id),status=req.body?.status;if(!Number.isSafeInteger(taskID)||taskID<1)problem('タスクIDが不正です。');
@@ -277,19 +300,20 @@ function attach(app) {
     const q=String(req.query.q||'').slice(0,200),db=await cds.connect.to('db'),admin=req.familyUser.userGroup==='admin';
     res.json(await db.run('SELECT DISTINCT taskName FROM family_Tasks WHERE instr(taskName,?)>0 AND (?=1 OR userID=?) ORDER BY taskName LIMIT 30',[q,admin?1:0,req.familyUser.userID]));
   }));
-  router.post('/temporary-task',run(async(req,res)=>{
-    const {userID,taskName,fromdate,todate,startTime,endTime}=req.body, admin=req.familyUser.userGroup==='admin';
+  router.post('/temporary-task',photoUpload,run(async(req,res)=>{
+    const {userID,taskName,fromdate,todate,startTime,endTime}=taskPayload(req), admin=req.familyUser.userGroup==='admin';
     if (!admin && userID!==req.familyUser.userID) problem('他のユーザーには登録できません。',403);
     if(typeof taskName!=='string'||!taskName.trim()||taskName.length>200||!validDate(fromdate) || (todate && !validDate(todate)) || (todate && todate<fromdate))problem('内容と日付を正しく入力してください。');
     if(!validTime(startTime)||!validTime(endTime))problem('時間を正しく入力してください。');
-    const db=await cds.connect.to('db');let taskID;
-    await db.tx(async tx=>{
+    const db=await cds.connect.to('db'),created=[],retired=[];let taskID;
+    try{await db.tx(async tx=>{
       if (!(await tx.run('SELECT userID FROM family_Users WHERE userID=? AND delFlag=0',[userID])).length) problem('ユーザーが見つかりません。');
       taskID=await nextTaskID(tx);
       await tx.run('INSERT INTO family_Tasks (taskID,userID,taskName,sortid,taskType,fromdate,startTime,todate,endTime,status,visible) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[taskID,userID,taskName.trim(),taskID,'once',fromdate,scalar(startTime),todate||null,scalar(endTime),'new','X']);
-    });res.status(201).json({taskID});
+      await writeTaskPhoto(tx,req.file,taskID,created,retired);
+    });}catch(error){await discardPhotos(created);throw error;}await discardPhotos(retired);res.status(201).json({taskID});
   }));
-  router.post('/calendar-task',run((req,res)=>saveMaster(req,res,'tasks',true)));
+  router.post('/calendar-task',photoUpload,run((req,res)=>saveMaster(req,res,'tasks',true)));
   router.use((req,res,next)=>{if(req.familyUser.userGroup!=='admin')return res.status(403).json({error:'管理者のみ利用できます。'});next();});
   router.post('/fixed-history',run(async(req,res)=>{
     const taskID=Number(req.body.taskID),{changeDate,status,operation}=req.body;
@@ -402,7 +426,8 @@ function attach(app) {
   }));
   async function saveMaster(req,res,kind=req.params.kind,calendarMode=false){
     const table=tables[kind];if(!table)problem('対象が不正です。',404);
-    const data={...req.body},keys=kind==='tasks'?['taskID']:['tileID'===fields[kind][0]?'tileID':'linkID','userID'];
+    const input=taskPayload(req),data={...input},keys=kind==='tasks'?['taskID']:['tileID'===fields[kind][0]?'tileID':'linkID','userID'];
+    if(kind!=='tasks'&&req.file)problem('このデータに写真は登録できません。');
     const autoTask=kind==='tasks' && (data.operation==='create' || (data.operation!=='update' && data.taskID==null));
     if(data.userIDs!==undefined && (!autoTask || !Array.isArray(data.userIDs)))problem('ユーザーの指定が不正です。');
     const targetUsers=autoTask && data.userIDs!==undefined?[...new Set(data.userIDs)]:[data.userID];
@@ -418,8 +443,8 @@ function attach(app) {
     if (kind==='links' && data.linkType==='openweb'){
       try{const url=new URL(data.linkTarget);if(!['http:','https:'].includes(url.protocol)||!url.hostname)throw new Error();}catch{problem('openwebにはhttp(s)のURLを入力してください。');}
     }
-    const db=await cds.connect.to('db'), all=fields[kind],taskIDs=[];
-    await db.tx(async tx=>{
+    const db=await cds.connect.to('db'), all=fields[kind],taskIDs=[],createdPhotos=[],retiredPhotos=[];
+    try{await db.tx(async tx=>{
       if(calendarMode && req.familyUser.userGroup!=='admin'){
         if(targetUsers.some(userID=>userID!==req.familyUser.userID))problem('自分以外のタスクは変更できません。',403);
         if(!autoTask){const [existing]=await tx.run('SELECT userID FROM family_Tasks WHERE taskID=?',[data.taskID]);if(!existing)problem('対象のデータが見つかりません。',404);if(existing.userID!==req.familyUser.userID)problem('自分以外のタスクは変更できません。',403);}
@@ -437,13 +462,14 @@ function attach(app) {
       if(kind==='tasks'){
         const linked=await tx.run('SELECT userID FROM family_Links WHERE taskID=?',[data.taskID]);
         if(linked.some(link=>link.userID!==data.userID))problem('ホームにリンクされたタスクのユーザーは変更できません。');
-        const [previous]=await tx.run('SELECT startTime,endTime,completedDate,status,cycleType,cycleValue FROM family_Tasks WHERE taskID=?',[data.taskID]);
+        const [previous]=await tx.run('SELECT startTime,endTime,completedDate,status,cycleType,cycleValue,photoPath FROM family_Tasks WHERE taskID=?',[data.taskID]);
         if(!autoTask&&!previous)problem('対象のデータが見つかりません。',404);
+        data.photoPath=previous?.photoPath??null;
         for(const field of ['startTime','endTime','completedDate','status','cycleType','cycleValue'])if(!Object.hasOwn(data,field))data[field]=previous?.[field]??(field==='status'&&!previous?'new':null);
         if(data.status!=null && data.status!=='' && (typeof data.status!=='string' || (!(await tx.run('SELECT code FROM family_TaskStatuses WHERE code=?',[data.status])).length && data.status!==previous?.status)))problem('ステータスを選択してください。');
         data.cycleType=scalar(data.cycleType);data.cycleValue=scalar(data.cycleValue);
         if(data.taskType!=='loop'){
-          if((Object.hasOwn(req.body,'cycleType') && data.cycleType)||(Object.hasOwn(req.body,'cycleValue') && data.cycleValue))problem('周期は種類が固定のタスクに設定してください。');
+          if((Object.hasOwn(input,'cycleType') && data.cycleType)||(Object.hasOwn(input,'cycleValue') && data.cycleValue))problem('周期は種類が固定のタスクに設定してください。');
           data.cycleType=null;data.cycleValue=null;
         } else {
           if(!['week','daily','month','days'].includes(data.cycleType))problem('周期タイプを選択してください。');
@@ -457,21 +483,22 @@ function attach(app) {
       }
       const values=all.map(f=>scalar(data[f]));
       await tx.run(`INSERT INTO ${table} (${all.join(',')}) VALUES (${all.map(()=>'?').join(',')}) ON CONFLICT (${keys.join(',')}) DO UPDATE SET ${all.filter(f=>!keys.includes(f)).map(f=>`${f}=excluded.${f}`).join(',')}`,values);
+      if(kind==='tasks')await writeTaskPhoto(tx,req.file,data.taskID,createdPhotos,retiredPhotos);
       if(kind==='tasks' && data.fromdate)await tx.run('UPDATE family_Links SET linkName=?,linkTarget=? WHERE taskID=?',[data.taskName,'/family/calendar.html?date='+data.fromdate,data.taskID]);
       }
-    });
+    });}catch(error){await discardPhotos(createdPhotos);throw error;}await discardPhotos(retiredPhotos);
     res.json(taskIDs.length?{ok:true,taskID:taskIDs[0],taskIDs}:{ok:true});
   }
-  router.post('/master/:kind',run((req,res)=>saveMaster(req,res)));
+  router.post('/master/:kind',photoUpload,run((req,res)=>saveMaster(req,res)));
   router.delete('/master/:kind',run(async(req,res)=>{
     const kind=req.params.kind,table=tables[kind];if(!table)problem('対象が不正です。',404);
     if(kind==='tiles')problem('タイルは削除できません。',403);
     const id=Number(req.query.id), userID=String(req.query.userID||'');if(!Number.isSafeInteger(id)||id<1)problem('IDが不正です。');
-    const db=await cds.connect.to('db'), key=fields[kind][0];
+    const db=await cds.connect.to('db'), key=fields[kind][0];let oldPhoto;
     await db.tx(async tx=>{
-      if(kind==='tasks'){await tx.run('DELETE FROM family_Links WHERE taskID=?',[id]);await tx.run('DELETE FROM family_FixedTaskHistory WHERE taskID=?',[id]);}
+      if(kind==='tasks'){const [row]=await tx.run('SELECT photoPath FROM family_Tasks WHERE taskID=?',[id]);if(row?.photoPath){try{oldPhoto=taskPhotoFile(row.photoPath,id);}catch(error){console.error('タスク写真パス不正:',error.message);}}await tx.run('DELETE FROM family_Links WHERE taskID=?',[id]);await tx.run('DELETE FROM family_FixedTaskHistory WHERE taskID=?',[id]);}
       await tx.run(`DELETE FROM ${table} WHERE ${key}=?${kind==='tasks'?'':' AND userID=?'}`,kind==='tasks'?[id]:[id,userID]);
-    });res.json({ok:true});
+    });if(oldPhoto)await discardPhotos([oldPhoto]);res.json({ok:true});
   }));
   router.post('/master-user',run(async(req,res)=>{
     const d=req.body;if(!/^[A-Za-z0-9]{1,10}$/.test(d.userID||'')||typeof d.userName!=='string'||!d.userName.trim()||!d.userType||!d.userGroup)problem('ユーザー項目を入力してください。');
@@ -488,7 +515,7 @@ function attach(app) {
     if(d.password || d.delFlag)for(const [token,session] of sessions)if(session.userID===d.userID)sessions.delete(token);
     res.json({ok:true});
   }));
-  router.use((error,req,res,next)=>{console.error('家庭用API:',error.message);res.status(error.status||500).json({error:error.status?error.message:'処理に失敗しました。'});});
+  router.use((error,req,res,next)=>{console.error('家庭用API:',error.message);const status=error instanceof multer.MulterError?400:error.statusCode||error.status||500;res.status(status).json({error:error instanceof multer.MulterError?'写真は10MB以下の画像を1枚選択してください。':status<500?error.message:'処理に失敗しました。'});});
   app.use('/family/api',router);
   app.use('/family',express.static(path.join(__dirname,'..','app','family'),{setHeaders:res=>res.set('Cache-Control','no-cache')}));
 }

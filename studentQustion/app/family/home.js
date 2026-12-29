@@ -1,5 +1,5 @@
 'use strict';
-let me, setupRequired=false, lookupTimer,homeStatuses=[],homeUser='',homeLoadSequence=0;
+let me, setupRequired=false, lookupTimer,homeStatuses=[],homeUser='',homeLoadSequence=0,homeTaskPhoto=null;
 const $=id=>document.getElementById(id);
 function updateHomeTitle(){
   if(!me)return;
@@ -165,9 +165,9 @@ async function weather(card){
 function weatherName(code){if(code===0)return '晴れ';if(code<=3)return '曇り';if(code<=48)return '霧';if(code<=67||code>=80&&code<=82)return '雨';if(code<=77||code<=86)return '雪';return '雷雨';}
 $('logout').addEventListener('click',async()=>{await api('/logout',{method:'POST'});location.reload();});
 $('homeUserFilter').addEventListener('change',async()=>{const previous=homeUser;homeUser=$('homeUserFilter').value;try{await showHome();}catch(error){homeUser=previous;$('homeUserFilter').value=previous;message(error);}});
-$('addTask').addEventListener('click',async()=>{try{const users=(await api('/users')).filter(u=>!u.delFlag&&(me.userGroup==='admin'||u.userID===me.userID));$('taskUser').replaceChildren(...users.map(u=>{const option=text('option',u.userName);option.value=u.userID;return option;}));$('taskUser').value=me.userID;$('fromdate').value=dateToday();$('todate').value='';$('startTime').value='';$('endTime').value='';$('taskName').value='';$('taskError').textContent='';$('taskDialog').showModal();}catch(error){message(error);}});
-$('cancelTask').addEventListener('click',()=>$('taskDialog').close());
+$('addTask').addEventListener('click',async()=>{try{const users=(await api('/users')).filter(u=>!u.delFlag&&(me.userGroup==='admin'||u.userID===me.userID));$('taskUser').replaceChildren(...users.map(u=>{const option=text('option',u.userName);option.value=u.userID;return option;}));$('taskUser').value=me.userID;$('fromdate').value=dateToday();$('todate').value='';$('startTime').value='';$('endTime').value='';$('taskName').value='';$('taskError').textContent='';homeTaskPhoto?.destroy();homeTaskPhoto=createTaskPhotoPicker();$('homeTaskPhoto').replaceChildren(homeTaskPhoto.element);$('taskDialog').showModal();}catch(error){message(error);}});
+$('cancelTask').addEventListener('click',()=>{$('taskDialog').close();homeTaskPhoto?.destroy();homeTaskPhoto=null;});
 $('taskName').addEventListener('input',()=>{clearTimeout(lookupTimer);lookupTimer=setTimeout(async()=>{try{const rows=await api('/task-names?q='+encodeURIComponent($('taskName').value));$('taskNames').replaceChildren(...rows.map(r=>{const x=document.createElement('option');x.value=r.taskName;return x;}));}catch(error){$('taskError').textContent=error.message;}},200);});
-$('taskForm').addEventListener('submit',async event=>{event.preventDefault();try{await api('/temporary-task',{method:'POST',body:JSON.stringify({userID:$('taskUser').value,taskName:$('taskName').value,fromdate:$('fromdate').value,startTime:$('startTime').value,todate:$('todate').value,endTime:$('endTime').value})});$('taskDialog').close();await showHome();}catch(error){$('taskError').textContent=error.message;}});
+$('taskForm').addEventListener('submit',async event=>{event.preventDefault();try{const data={userID:$('taskUser').value,taskName:$('taskName').value,fromdate:$('fromdate').value,startTime:$('startTime').value,todate:$('todate').value,endTime:$('endTime').value};await api('/temporary-task',taskPhotoRequest(data,homeTaskPhoto));$('taskDialog').close();homeTaskPhoto?.destroy();homeTaskPhoto=null;await showHome();}catch(error){$('taskError').textContent=error.message;}});
 start();
 setInterval(updateHomeTitle,60000);

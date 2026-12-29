@@ -10,7 +10,7 @@
 |---|---|---|
 | Users | userID、userName、passwordHash、userType、userGroup、studentUserID、delFlag | userID |
 | Tiles | tileID、userID、sortid、tileName、visible | tileID＋userID |
-| Tasks | taskID、userID、taskName、sortid、taskType、cycleType、cycleValue、comment、fromdate、startTime、todate、endTime、completedDate、status、visible | taskID |
+| Tasks | taskID、userID、taskName、photoPath、sortid、taskType、cycleType、cycleValue、comment、fromdate、startTime、todate、endTime、completedDate、status、visible | taskID |
 | FixedTaskHistory | taskID、changeDate、status | taskID、changeDate |
 | TaskTypes | code、name、sortid、beforeDays、afterDays | code |
 | TaskStatuses | code、name、sortid | code |
@@ -76,6 +76,10 @@
 タスク一覧には、ユーザー、タスク名、表示順、種類、周期タイプ、周期値、開始日、開始時間、終了日、完了時間、完了日付、ステータス、表示／非表示の検索条件を設ける。タスク名は部分一致、その他は完全一致とし、入力した条件をすべて満たすデータを検索する。時間は時・分で一致させる。クリアはすべての検索条件を初期状態に戻す。
 
 タスクの開始日は新規登録・編集の必須項目とし、マスタ管理、カレンダー、一時タスク登録のいずれも有効な日付が必要。既存の開始日未設定データは自動変更せず、そのタスクを編集して保存する際に入力する。新規環境のサンプルタスクの開始日には初期作成日の日本時間を設定する。
+
+タスクには任意で写真を1枚登録できる。マスタ管理、ホームの個別予約、カレンダーの新規・変更画面から写真撮影または画像選択を行い、プレビューを表示する。JPEGまたはPNG、最大10MBとし、タスクIDと一意な識別子を含む `task/<taskID>-<識別子>.jpg` または `.png` の相対パスを `photoPath` に保存する。写真は認証済みの管理者またはタスク所有者だけが取得できる。複数ユーザーへの新規登録ではそれぞれのタスクIDに写真を保存する。タスクと写真の保存は同じトランザクションで扱い、失敗時は追加した写真を削除する。写真の変更・タスクの削除後は旧写真を削除する。写真を指定せず更新した場合は以前の写真を維持する。既存データの写真パスは空欄のままとする。
+
+ホームのタスク一覧には写真を表示しない。カレンダーのタスク詳細と編集画面では写真を表示し、変更後はページを再読み込みしなくても新しい写真を表示する。タスク詳細の写真を押すと拡大表示し、閉じるボタンで詳細に戻る。
 
 タイルとリンクの一覧は、初期表示時と検索条件をクリアした時にユーザーIDの昇順で並べ、同じユーザー内はそれぞれのIDの昇順で表示する。
 

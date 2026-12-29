@@ -108,6 +108,22 @@ test('家庭用の初期登録、権限、ホーム、一時タスク、マス�
   assert.equal((await get('/master-list/tasks?sortid=abc')).status,400);assert.equal((await get('/master-list/tasks?fromdate=2026-02-30')).status,400);
   const names=await (await get('/task-names?q='+encodeURIComponent('定のテ'))).json();assert.ok(names.some(t=>t.taskName==='予定のテスト'));
   const studentLogin=await post('/login',{userID:'3',password:'student-password'});const studentCookie=studentLogin.headers.get('set-cookie').split(';')[0];
+  const postPhoto=(url,data,auth,buffer=png)=>{const body=new FormData();body.append('payload',JSON.stringify(data));body.append('photo',new Blob([buffer],{type:'image/png'}),'task.png');return request(url,{method:'POST',headers:{Cookie:auth},body});};
+  const photoInput={userID:'3',taskName:'写真付き予約',fromdate:'2026-12-14'};
+  const photoCreate=await postPhoto('/temporary-task',photoInput,studentCookie);assert.equal(photoCreate.status,201);const photoID=(await photoCreate.json()).taskID;
+  let photoRows=(await (await get('/master-list/tasks?q='+encodeURIComponent('写真付き予約'))).json()).rows;assert.match(photoRows[0].photoPath,new RegExp('^task/'+photoID+'-[0-9a-f-]+\\.png$'));
+  const firstPhotoPath=path.join(tmp,'uploads',photoRows[0].photoPath);assert.deepEqual(await fs.readFile(firstPhotoPath),png);
+  assert.equal((await request('/tasks/'+photoID+'/photo',{headers:{Cookie:studentCookie}})).status,200);assert.equal((await request('/tasks/'+photoID+'/photo')).status,401);
+  assert.equal((await post('/master-user',{userID:'4',userName:'Dさん',userType:'student',userGroup:'1',password:'student-password'},cookie)).status,200);
+  const otherLogin=await post('/login',{userID:'4',password:'student-password'}),otherCookie=otherLogin.headers.get('set-cookie').split(';')[0];assert.equal((await request('/tasks/'+photoID+'/photo',{headers:{Cookie:otherCookie}})).status,404);
+  const updatePhoto={...photoRows[0],operation:'update',taskName:'写真変更'};
+  assert.equal((await postPhoto('/calendar-task',updatePhoto,otherCookie)).status,403);
+  assert.equal((await postPhoto('/calendar-task',updatePhoto,studentCookie)).status,200);
+  photoRows=(await (await get('/master-list/tasks?q='+encodeURIComponent('写真変更'))).json()).rows;assert.notEqual(path.join(tmp,'uploads',photoRows[0].photoPath),firstPhotoPath);await assert.rejects(fs.stat(firstPhotoPath),{code:'ENOENT'});
+  const oldPhoto=photoRows[0].photoPath;assert.equal((await post('/master/tasks',{...photoRows[0],operation:'update',photoPath:'task/invalid.png'},cookie)).status,200);photoRows=(await (await get('/master-list/tasks?q='+encodeURIComponent('写真変更'))).json()).rows;assert.equal(photoRows[0].photoPath,oldPhoto);
+  const invalidPhoto=await postPhoto('/temporary-task',{...photoInput,taskName:'不正写真'},studentCookie,Buffer.from('invalid'));assert.equal(invalidPhoto.status,400);assert.equal((await (await get('/master-list/tasks?q='+encodeURIComponent('不正写真'))).json()).total,0);
+  const multiPhoto=await postPhoto('/master/tasks',{operation:'create',userIDs:['1','3'],taskName:'複数写真',sortid:1,taskType:'once',fromdate:'2026-12-14',visible:'X'},cookie);assert.equal(multiPhoto.status,200);const multiPhotoIDs=(await multiPhoto.json()).taskIDs;assert.equal(multiPhotoIDs.length,2);const multiPhotoRows=(await (await get('/master-list/tasks?q='+encodeURIComponent('複数写真'))).json()).rows;assert.equal(multiPhotoRows.length,2);for(const row of multiPhotoRows)assert.deepEqual(await fs.readFile(path.join(tmp,'uploads',row.photoPath)),png);
+  const savedPhoto=path.join(tmp,'uploads',oldPhoto);assert.equal((await request('/master/tasks?id='+photoID,{method:'DELETE',headers:{Cookie:cookie}})).status,200);await assert.rejects(fs.stat(savedPhoto),{code:'ENOENT'});
   const recurrenceIDs={};
   for(const [cycleType,cycleValue] of [['daily','1'],['week','月'],['month','31'],['days','3']]){
     const response=await post('/master/tasks',{operation:'create',userID:'3',taskName:'周期テスト'+cycleType,sortid:1,taskType:'loop',cycleType,cycleValue,fromdate:'2026-12-10',status:'new',visible:'X'},cookie);assert.equal(response.status,200);recurrenceIDs[cycleType]=(await response.json()).taskID;

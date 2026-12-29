@@ -38,7 +38,7 @@ test('固定タスクは周期ごとの期限と未完了の過去予定で表�
   assert.equal(visible(task('daily',null),null,today),true);
 });
 test('固定タスクの完了時に次の日付を周期ごとに計算する',()=>{
-  const source=fs.readFileSync(path.join(__dirname,'../srv/family.js'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'../srv/family.js'),'utf8').replace(/\r\n/g,'\n');
   const fn=vm.runInNewContext('('+source.slice(source.indexOf('function nextFixedDate('),source.indexOf('\n\nasync function initialize'))+')',{Date,Number,validDate:value=>/^\d{4}-\d{2}-\d{2}$/.test(value||''),problem:message=>{throw new Error(message);}});
   assert.equal(fn({cycleType:'daily',fromdate:'2026-12-31'},'2026-12-28').date,'2026-12-29');
   assert.equal(fn({cycleType:'daily',fromdate:'2026-12-01'},'2026-12-28').date,'2026-12-29');
@@ -77,6 +77,7 @@ test('重要・臨時予約を2行で表示し、完了操作を反映する',as
     {taskID:5,userName:'父',taskName:'日付なし',taskType:'once',fromdate:null,status:'new'},
     {taskID:6,userID:'1',userName:'子1',taskName:'宿題',taskType:'loop',cycleType:'daily',fromdate:'2026-12-28',startTime:'11:30:00',status:'doing'}
   ];
+  for(const task of tasks)task.photoPath=`task/${task.taskID}-photo.jpg`;
   const types=[{code:'important',name:'重要',sortid:1,beforeDays:50,afterDays:300},{code:'once',name:'一時',sortid:2,beforeDays:5,afterDays:10},{code:'loop',name:'固定',sortid:3,beforeDays:0,afterDays:30}],statuses=['new','doing','over'].map(code=>({code,name:code})),fixedHistory=[];
   const calls=[],api=async(url,options)=>{
     if(url==='/setup-status')return {setupRequired:false};if(url==='/me')return {userID:'1',userName:'父',userGroup:'admin'};
@@ -91,6 +92,8 @@ test('重要・臨時予約を2行で表示し、完了操作を反映する',as
   const saved=new Map(),localStorage={getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/family/home.js'),'utf8'),{document,api,text,localStorage,dateToday:()=> '2026-12-28',message:()=>{},setInterval:()=>0,setTimeout,clearTimeout,Date,Intl,encodeURIComponent});
   await new Promise(resolve=>setImmediate(resolve));
+  const descendants=node=>[node,...node.children.flatMap(descendants)];
+  assert.equal(descendants(elements.tiles).filter(node=>node.tag==='img').length,0);
   assert.equal(elements.topLinks.children.length,2);assert.equal(elements.topLinks.children[0].href,'/student/');assert.equal(elements.topLinks.children[0].target,undefined);assert.equal(elements.topLinks.children[1].href,'https://www.google.com/');assert.equal(elements.topLinks.children[1].target,'_blank');assert.equal(elements.topLinks.children[1].rel,'noopener noreferrer');
   const [important,once]=elements.tiles.children;
   const importantItem=important.children[1].children[0];assert.equal(importantItem.children[0].children[0].textContent,'父：運転免許証');assert.equal(importantItem.children[0].children[1].children[1].textContent,'3');assert.equal(importantItem.children[1].children[0].textContent,'26-12-31(木) 11:30');

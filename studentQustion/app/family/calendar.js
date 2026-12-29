@@ -1,7 +1,7 @@
 'use strict';
 const params=new URLSearchParams(location.search), initial=params.get('date')||dateToday();
 let month=/^\d{4}-(0[1-9]|1[0-2])/.test(initial)?initial.slice(0,7):dateToday().slice(0,7);
-let detailRows=[],detailIndex=0,calendarUser=null,editingTask=null,taskMasters={types:[],statuses:[],cycles:[]},selectedCycles=new Set(),renderSequence=0;
+let detailRows=[],detailIndex=0,calendarUser=null,editingTask=null,taskMasters={types:[],statuses:[],cycles:[]},selectedCycles=new Set(),renderSequence=0,calendarTaskPhoto=null;
 function setupCycleFilters(){
   const container=document.querySelector('#calendarCycleFilters');container.replaceChildren();
   for(const cycle of taskMasters.cycles){
@@ -23,6 +23,7 @@ function showTaskDetails(rows,index){
     detail.appendChild(text('dt',label));detail.appendChild(text('dd',value==null||value===''?'—':String(value)));
   }
   if(row.historyStatus!=null){detail.appendChild(text('dt','履歴日'));detail.appendChild(text('dd',row.calendarDate));detail.appendChild(text('dt','履歴ステータス'));detail.appendChild(text('dd',taskMasters.statuses.find(x=>x.code===row.historyStatus)?.name||row.historyStatus));}
+  if(row.photoPath){const cell=document.createElement('dd'),button=document.createElement('button'),photo=document.createElement('img');button.type='button';button.className='task-photo-open';button.setAttribute('aria-label','タスク写真を拡大');photo.className='task-photo-preview';photo.alt='タスク写真';photo.src=taskPhotoUrl(row);button.addEventListener('click',()=>{document.querySelector('#taskPhotoLarge').src=taskPhotoUrl(row);document.querySelector('#taskPhotoDialog').showModal();});button.appendChild(photo);cell.appendChild(button);detail.appendChild(text('dt','写真'));detail.appendChild(cell);}
   const navigation=document.querySelector('#taskNavigation');navigation.hidden=rows.length<2;
   document.querySelector('#previousTask').disabled=index===0;
   document.querySelector('#nextTask').disabled=index===rows.length-1;
@@ -87,6 +88,7 @@ async function openTaskEditor(row,defaultDate){
     if(row && !taskMasters.statuses.some(x=>x.code===row.status)){const legacy=text('option',row.status||'未設定');legacy.value=row.status||'';status.appendChild(legacy);}
     for(const item of taskMasters.statuses){const option=text('option',item.name);option.value=item.code;status.appendChild(option);}status.value=row?(row.status||''):'new';
     fillCycleValue(row?.cycleValue||'');showCycleControls();document.querySelector('#taskEditError').textContent='';
+    calendarTaskPhoto?.destroy();calendarTaskPhoto=createTaskPhotoPicker(row);document.querySelector('#calendarTaskPhoto').replaceChildren(calendarTaskPhoto.element);
     const detail=document.querySelector('#taskDetailsDialog');if(detail.open)detail.close();document.querySelector('#taskEditDialog').showModal();
   }catch(error){message(error);}
 }
@@ -100,15 +102,16 @@ async function saveCalendarTask(event){
   if(editingTask){data.taskID=editingTask.taskID;data.userID=document.querySelector('#calendarUser').value;}
   else{data.userIDs=Array.from(document.querySelectorAll('#calendarUsers input:checked'),input=>input.value);if(!data.userIDs.length){errorArea.textContent='ユーザーを1人以上選択してください。';return;}}
   save.disabled=true;
-  try{await api('/calendar-task',{method:'POST',body:JSON.stringify(data)});document.querySelector('#taskEditDialog').close();month=data.fromdate.slice(0,7);await render();message('保存しました。');}catch(error){errorArea.textContent=error.message;}finally{save.disabled=false;}
+  try{await api('/calendar-task',taskPhotoRequest(data,calendarTaskPhoto));document.querySelector('#taskEditDialog').close();calendarTaskPhoto?.destroy();calendarTaskPhoto=null;month=data.fromdate.slice(0,7);await render();message('保存しました。');}catch(error){errorArea.textContent=error.message;}finally{save.disabled=false;}
 }
 document.querySelector('#previous').addEventListener('click',()=>move(-1));document.querySelector('#next').addEventListener('click',()=>move(1));
 document.querySelector('#closeTaskDetails').addEventListener('click',()=>document.querySelector('#taskDetailsDialog').close());
+document.querySelector('#closeTaskPhoto').addEventListener('click',()=>document.querySelector('#taskPhotoDialog').close());
 document.querySelector('#previousTask').addEventListener('click',()=>{if(detailIndex>0)showTaskDetails(detailRows,detailIndex-1);});
 document.querySelector('#nextTask').addEventListener('click',()=>{if(detailIndex+1<detailRows.length)showTaskDetails(detailRows,detailIndex+1);});
 document.querySelector('#newTaskFromDetails').addEventListener('click',()=>openTaskEditor(null,detailRows[detailIndex]?.calendarDate));
 document.querySelector('#editCalendarTask').addEventListener('click',()=>openTaskEditor(detailRows[detailIndex]));
-document.querySelector('#cancelTaskEdit').addEventListener('click',()=>document.querySelector('#taskEditDialog').close());
+document.querySelector('#cancelTaskEdit').addEventListener('click',()=>{document.querySelector('#taskEditDialog').close();calendarTaskPhoto?.destroy();calendarTaskPhoto=null;});
 document.querySelector('#taskEditForm').addEventListener('submit',saveCalendarTask);
 document.querySelector('#taskEditForm').elements.taskType.addEventListener('change',showCycleControls);
 document.querySelector('#taskEditForm').elements.cycleType.addEventListener('change',()=>{fillCycleValue();showCycleControls();});

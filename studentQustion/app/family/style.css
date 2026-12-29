@@ -41,6 +41,12 @@ dialog { width: min(90vw,480px); border: 0; border-radius: .5rem; } dialog::back
 #taskDetailsDialog, #taskEditDialog { box-sizing: border-box; max-height: 85vh; overflow-y: auto; }
 .task-details { display: grid; grid-template-columns: minmax(6rem,auto) 1fr; gap: .4rem .8rem; }
 .task-details dt { color: #526579; } .task-details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.task-photo-picker { display: grid; gap: .35rem; margin: .5rem 0; }
+.task-photo-preview { display: block; max-width: min(100%, 420px); max-height: 320px; object-fit: contain; }
+.task-photo-open { display: block; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.task-photo-dialog { width: min(94vw, 1000px); max-width: 94vw; max-height: 94vh; }
+.task-photo-dialog img { display: block; max-width: 100%; max-height: 78vh; width: auto; height: auto; margin: 0 auto 1rem; object-fit: contain; }
+.task-photo-preview[hidden] { display: none; }
 .master-layout { display: grid; grid-template-columns: minmax(260px,1fr) minmax(280px,1fr); gap: 1rem; } .records { max-height: 70vh; overflow: auto; } .record { display: block; width: 100%; text-align: left; margin: .35rem 0; }
 .master-filters { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: end; margin: 1rem 0; }
 .master-filters label { margin: 0; flex: 1 1 170px; }

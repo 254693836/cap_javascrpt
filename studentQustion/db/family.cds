@@ -20,6 +20,7 @@ entity Tasks {
   key taskID : Integer;
   userID : String(10) not null;
   taskName : String(200) not null;
+  photoPath : String(500);
   sortid : Integer not null default 0;
   taskType : String(20) not null;
   cycleType : String(10);

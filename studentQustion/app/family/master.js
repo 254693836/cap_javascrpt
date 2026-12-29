@@ -9,17 +9,19 @@ const defs={
   tasks:{title:'タスク',id:'taskID',name:'taskName',columns:[['taskID','タスクID'],['userID','ユーザー'],['taskName','タスク名'],['sortid','表示順'],['taskType','種類'],['cycleType','周期タイプ'],['cycleValue','周期値'],['fromdate','開始日'],['startTime','開始時間'],['todate','終了日'],['endTime','完了時間'],['completedDate','完了日付'],['status','ステータス'],['visible','表示']],sort:[['taskID','タスクID'],['userID','ユーザー'],['sortid','表示順'],['taskName','タスク名'],['taskType','種類'],['fromdate','開始日'],['todate','終了日'],['completedDate','完了日付'],['status','ステータス']],fields:[['taskID','タスクID','number'],['userID','ユーザー','user'],['taskName','タスク名','text'],['sortid','表示順','number'],['taskType','種類','taskType'],['cycleType','周期タイプ','cycleType'],['cycleValue','周期値','cycleValue'],['comment','コメント','text'],['fromdate','開始日','date'],['startTime','開始時間','time'],['todate','終了日','date'],['endTime','完了時間','time'],['completedDate','完了日付','date'],['status','ステータス','taskStatus'],['visible','表示','check']]},
   links:{title:'リンク',id:'linkID',name:'linkName',columns:[['linkID','リンクID'],['userID','ユーザー'],['sortid','表示順'],['linkName','リンク名'],['displayLevel','表示位置'],['linkType','種類'],['linkTarget','リンク先'],['visible','表示']],sort:[['linkID','リンクID'],['userID','ユーザー'],['sortid','表示順'],['linkName','リンク名'],['displayLevel','表示位置'],['linkType','種類']],fields:[['linkID','リンクID','number'],['userID','ユーザー','user'],['linkName','リンク名','text'],['sortid','表示順','number'],['displayLevel','表示位置','level'],['linkType','種類','linkType'],['linkTarget','リンク先','text'],['visible','表示','check']]}
 };
+defs.tasks.columns.push(['photoPath','写真']);defs.tasks.fields.push(['photoPath','写真','photo']);
 const pageSize=25,$=id=>document.getElementById(id);
-let kind='users',users=[],students=[],taskMasters={types:[],statuses:[],cycles:[]},selected=null,offset=0,total=0,dirty=false,loadSequence=0,bulkAction=null;
+let kind='users',users=[],students=[],taskMasters={types:[],statuses:[],cycles:[]},selected=null,offset=0,total=0,dirty=false,loadSequence=0,bulkAction=null,taskPhotoPicker=null;
 let query={q:'',userID:'',sort:'userID',dir:'asc'};
 
 function option(value,label){const result=text('option',label);result.value=value;return result;}
 function mayLeave(){return !dirty || confirm('変更内容を破棄して一覧に戻りますか？');}
-function showList(){dirty=false;selected=null;$('detailPage').classList.add('hidden');$('listPage').classList.remove('hidden');$('tabs').classList.remove('hidden');}
+function showList(){dirty=false;selected=null;taskPhotoPicker?.destroy();taskPhotoPicker=null;$('detailPage').classList.add('hidden');$('listPage').classList.remove('hidden');$('tabs').classList.remove('hidden');}
 function showDetail(row){
   selected=row;dirty=false;const def=defs[kind];$('listPage').classList.add('hidden');$('tabs').classList.add('hidden');$('detailPage').classList.remove('hidden');
   $('formTitle').textContent=def.title+(row?'の明細':'の新規登録');$('remove').classList.toggle('hidden',!row||['tiles','types','cycles'].includes(kind)||(kind==='statuses'&&['new','doing','over'].includes(row.code)));$('fields').replaceChildren();
   for(const [name,label,type] of def.fields){
+    if(type==='photo'){taskPhotoPicker?.destroy();taskPhotoPicker=createTaskPhotoPicker(row);$('fields').appendChild(taskPhotoPicker.element);continue;}
     if(kind==='tasks' && name==='taskID' && !row)continue;
     if(kind==='tasks' && name==='userID' && !row){
       const group=document.createElement('fieldset');group.className='master-user-group';group.appendChild(text('legend','ユーザー（複数選択可）'));
@@ -131,12 +133,12 @@ $('form').addEventListener('input',()=>{dirty=true;});$('form').addEventListener
 $('form').addEventListener('submit',async event=>{
   event.preventDefault();try{
     const data={operation:selected?'update':'create'};
-    for(const [name,,type] of defs[kind].fields){if(kind==='tasks'&&!selected&&name==='userID')continue;const input=$('form').elements[name];if(!input)continue;data[name]=type==='check'?(name==='visible'?(input.checked?'X':''):input.checked):type==='number'?Number(input.value):input.value;}
+    for(const [name,,type] of defs[kind].fields){if(type==='photo'||(kind==='tasks'&&!selected&&name==='userID'))continue;const input=$('form').elements[name];if(!input)continue;data[name]=type==='check'?(name==='visible'?(input.checked?'X':''):input.checked):type==='number'?Number(input.value):input.value;}
     if(kind==='tasks'&&!selected){data.userIDs=Array.from($('form').querySelectorAll('input[name="userIDs"]:checked'),input=>input.value);if(!data.userIDs.length)throw new Error('ユーザーを1人以上選択してください。');}
     if(kind==='tasks'&&data.taskType!=='loop'){data.cycleType='';data.cycleValue='';}
     if(kind==='links'&&selected?.taskID)data.taskID=selected.taskID;
     if(kind==='users'&&selected)data.userID=selected.userID;
-    await api(kind==='users'?'/master-user':kind==='fixedHistory'?'/fixed-history':['types','statuses','cycles'].includes(kind)?'/task-master/'+kind:'/master/'+kind,{method:'POST',body:JSON.stringify(data)});
+    await api(kind==='users'?'/master-user':kind==='fixedHistory'?'/fixed-history':['types','statuses','cycles'].includes(kind)?'/task-master/'+kind:'/master/'+kind,kind==='tasks'?taskPhotoRequest(data,taskPhotoPicker):{method:'POST',body:JSON.stringify(data)});
     showList();await loadLookups();setupUserFilter();await loadList();message('保存しました。');
   }catch(error){if(error.status===401){location.assign('/family/');return;}message(error);}
 });
