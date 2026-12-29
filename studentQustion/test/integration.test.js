@@ -109,6 +109,16 @@ test('家庭用の初期登録、権限、ホーム、一時タスク、マス�
   const names=await (await get('/task-names?q='+encodeURIComponent('定のテ'))).json();assert.ok(names.some(t=>t.taskName==='予定のテスト'));
   const studentLogin=await post('/login',{userID:'3',password:'student-password'});const studentCookie=studentLogin.headers.get('set-cookie').split(';')[0];
   const postPhoto=(url,data,auth,buffer=png)=>{const body=new FormData();body.append('payload',JSON.stringify(data));body.append('photo',new Blob([buffer],{type:'image/png'}),'task.png');return request(url,{method:'POST',headers:{Cookie:auth},body});};
+  const multiDates={operation:'create',userIDs:['1','3'],taskName:'複数日テスト',sortid:1,taskType:'once',fromdates:['2026-12-14','2026-12-16','2026-12-14'],todate:'2026-12-17',visible:'X'};
+  const multiDateResponse=await postPhoto('/master/tasks',multiDates,cookie);assert.equal(multiDateResponse.status,200);assert.equal((await multiDateResponse.json()).taskIDs.length,4);
+  const multiDateRows=(await (await get('/master-list/tasks?q='+encodeURIComponent('複数日テスト'))).json()).rows;
+  assert.deepEqual(multiDateRows.map(row=>`${row.userID}:${row.fromdate}`).sort(),['1:2026-12-14','1:2026-12-16','3:2026-12-14','3:2026-12-16']);
+  for(const row of multiDateRows)assert.deepEqual(await fs.readFile(path.join(tmp,'uploads',row.photoPath)),png);
+  assert.equal((await post('/master/tasks',{...multiDates,taskName:'不正終了日',todate:'2026-12-15'},cookie)).status,400);
+  assert.equal((await (await get('/master-list/tasks?q='+encodeURIComponent('不正終了日'))).json()).total,0);
+  assert.equal((await post('/master/tasks',{...multiDates,fromdates:['2026-02-30']},cookie)).status,400);
+  assert.equal((await post('/master/tasks',{...multiDates,fromdates:[]},cookie)).status,400);
+  assert.equal((await post('/master/tasks',{...multiDates,operation:'update',taskID:multiDateRows[0].taskID,userID:'1',userIDs:undefined},cookie)).status,400);
   const photoInput={userID:'3',taskName:'写真付き予約',fromdate:'2026-12-14'};
   const photoCreate=await postPhoto('/temporary-task',photoInput,studentCookie);assert.equal(photoCreate.status,201);const photoID=(await photoCreate.json()).taskID;
   let photoRows=(await (await get('/master-list/tasks?q='+encodeURIComponent('写真付き予約'))).json()).rows;assert.equal(photoRows[0].photoPath,`task/${photoID}.png`);

@@ -433,12 +433,14 @@ function attach(app) {
     if(kind!=='tasks'&&req.file)problem('このデータに写真は登録できません。');
     const autoTask=kind==='tasks' && (data.operation==='create' || (data.operation!=='update' && data.taskID==null));
     if(data.userIDs!==undefined && (!autoTask || !Array.isArray(data.userIDs)))problem('ユーザーの指定が不正です。');
+    if(data.fromdates!==undefined && (kind!=='tasks'||!autoTask||calendarMode||!Array.isArray(data.fromdates)))problem('開始日の指定が不正です。');
     const targetUsers=autoTask && data.userIDs!==undefined?[...new Set(data.userIDs)]:[data.userID];
+    const targetDates=kind==='tasks'&&data.fromdates!==undefined?[...new Set(data.fromdates)]:[data.fromdate];
     if ((!autoTask && (!Number.isSafeInteger(Number(data[keys[0]])) || Number(data[keys[0]])<1)) || !targetUsers.length || targetUsers.length>100 || targetUsers.some(id=>typeof id!=='string'||!id.trim()||id.length>10)) problem('IDとユーザーを入力してください。');
     if (kind==='tiles' && (!data.tileName || !Number.isInteger(Number(data.sortid))))problem('タイル名と順番を入力してください。');
     if (kind==='tasks' && (!data.taskName || !['important','once','loop'].includes(data.taskType)))problem('タスク名と種類を入力してください。');
-    if (kind==='tasks' && !validDate(data.fromdate))problem('開始日を正しく入力してください。');
-    if (kind==='tasks' && ((data.todate && !validDate(data.todate)) || (data.todate && data.todate<data.fromdate)))problem('日付を正しく入力してください。');
+    if (kind==='tasks' && (!targetDates.length||targetDates.length>100||targetDates.some(date=>typeof date!=='string'||!validDate(date))||targetUsers.length*targetDates.length>100))problem('開始日を正しく入力してください。一度に登録できるタスクは100件までです。');
+    if (kind==='tasks' && ((data.todate && !validDate(data.todate)) || (data.todate && targetDates.some(date=>data.todate<date))))problem('終了日はすべての開始日以降にしてください。');
     if (kind==='tasks' && data.completedDate && !validDate(data.completedDate))problem('完了日付を正しく入力してください。');
     if (kind==='tasks' && ['startTime','endTime'].some(field=>!validTime(data[field])))problem('時間を正しく入力してください。');
     if (kind==='links' && (!data.linkName || !['top','bottom'].includes(data.displayLevel) || !['web','openweb'].includes(data.linkType) || !data.linkTarget))problem('リンク内容を正しく入力してください。');
@@ -453,8 +455,8 @@ function attach(app) {
         if(!autoTask){const [existing]=await tx.run('SELECT userID FROM family_Tasks WHERE taskID=?',[data.taskID]);if(!existing)problem('対象のデータが見つかりません。',404);if(existing.userID!==req.familyUser.userID)problem('自分以外のタスクは変更できません。',403);}
       }
       for(const userID of targetUsers)if(!(await tx.run('SELECT userID FROM family_Users WHERE userID=? AND delFlag=0',[userID])).length)problem('有効なユーザーを選択してください。');
-      for(const userID of targetUsers){
-      data.userID=userID;
+      for(const userID of targetUsers)for(const fromdate of targetDates){
+      data.userID=userID;if(kind==='tasks')data.fromdate=fromdate;
       if(autoTask){data.taskID=await nextTaskID(tx);taskIDs.push(data.taskID);}
       if(data.operation){
         if(!['create','update'].includes(data.operation))problem('操作が不正です。');

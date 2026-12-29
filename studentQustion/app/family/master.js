@@ -11,17 +11,18 @@ const defs={
 };
 defs.tasks.columns.push(['photoPath','写真']);defs.tasks.fields.push(['photoPath','写真','photo']);
 const pageSize=25,$=id=>document.getElementById(id);
-let kind='users',users=[],students=[],taskMasters={types:[],statuses:[],cycles:[]},selected=null,offset=0,total=0,dirty=false,loadSequence=0,bulkAction=null,taskPhotoPicker=null;
+let kind='users',users=[],students=[],taskMasters={types:[],statuses:[],cycles:[]},selected=null,offset=0,total=0,dirty=false,loadSequence=0,bulkAction=null,taskPhotoPicker=null,taskDatePicker=null;
 let query={q:'',userID:'',sort:'userID',dir:'asc'};
 
 function option(value,label){const result=text('option',label);result.value=value;return result;}
 function mayLeave(){return !dirty || confirm('変更内容を破棄して一覧に戻りますか？');}
-function showList(){dirty=false;selected=null;taskPhotoPicker?.destroy();taskPhotoPicker=null;$('detailPage').classList.add('hidden');$('listPage').classList.remove('hidden');$('tabs').classList.remove('hidden');}
+function showList(){dirty=false;selected=null;taskPhotoPicker?.destroy();taskPhotoPicker=null;taskDatePicker=null;$('detailPage').classList.add('hidden');$('listPage').classList.remove('hidden');$('tabs').classList.remove('hidden');}
 function showDetail(row){
   selected=row;dirty=false;const def=defs[kind];$('listPage').classList.add('hidden');$('tabs').classList.add('hidden');$('detailPage').classList.remove('hidden');
   $('formTitle').textContent=def.title+(row?'の明細':'の新規登録');$('remove').classList.toggle('hidden',!row||['tiles','types','cycles'].includes(kind)||(kind==='statuses'&&['new','doing','over'].includes(row.code)));$('fields').replaceChildren();
   for(const [name,label,type] of def.fields){
     if(type==='photo'){taskPhotoPicker?.destroy();taskPhotoPicker=createTaskPhotoPicker(row);$('fields').appendChild(taskPhotoPicker.element);continue;}
+    if(kind==='tasks'&&name==='fromdate'&&!row){taskDatePicker=createTaskDatePicker(()=>{dirty=true;});$('fields').appendChild(taskDatePicker.element);continue;}
     if(kind==='tasks' && name==='taskID' && !row)continue;
     if(kind==='tasks' && name==='userID' && !row){
       const group=document.createElement('fieldset');group.className='master-user-group';group.appendChild(text('legend','ユーザー（複数選択可）'));
@@ -134,7 +135,7 @@ $('form').addEventListener('submit',async event=>{
   event.preventDefault();try{
     const data={operation:selected?'update':'create'};
     for(const [name,,type] of defs[kind].fields){if(type==='photo'||(kind==='tasks'&&!selected&&name==='userID'))continue;const input=$('form').elements[name];if(!input)continue;data[name]=type==='check'?(name==='visible'?(input.checked?'X':''):input.checked):type==='number'?Number(input.value):input.value;}
-    if(kind==='tasks'&&!selected){data.userIDs=Array.from($('form').querySelectorAll('input[name="userIDs"]:checked'),input=>input.value);if(!data.userIDs.length)throw new Error('ユーザーを1人以上選択してください。');}
+    if(kind==='tasks'&&!selected){data.userIDs=Array.from($('form').querySelectorAll('input[name="userIDs"]:checked'),input=>input.value);if(!data.userIDs.length)throw new Error('ユーザーを1人以上選択してください。');data.fromdates=taskDatePicker.getDates();if(!data.fromdates.length)throw new Error('開始日を1日以上選択してください。');if(data.userIDs.length*data.fromdates.length>100)throw new Error('一度に登録できるタスクは100件までです。');data.fromdate=data.fromdates[0];}
     if(kind==='tasks'&&data.taskType!=='loop'){data.cycleType='';data.cycleValue='';}
     if(kind==='links'&&selected?.taskID)data.taskID=selected.taskID;
     if(kind==='users'&&selected)data.userID=selected.userID;
