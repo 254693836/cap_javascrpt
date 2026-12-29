@@ -77,7 +77,7 @@ test('カレンダーの新規ポップアップから複数ユーザーと周�
   const buttons=elements.calendar.children.flatMap(week=>week.children).flatMap(day=>day.children[1]?.children||[]).flatMap(item=>item.children);
   buttons.find(button=>button.textContent.includes('既存の予定')).events.click();
   const photoButton=elements.taskDetails.children.at(-1).children[0];
-  assert.equal(photoButton.children[0].src,'/family/api/tasks/12/photo?v=task%2F12-old.jpg');
+  assert.match(photoButton.children[0].src,/^\/family\/api\/tasks\/12\/photo\?v=task%2F12-old.jpg&view=/);
   photoButton.events.click();assert.equal(elements.taskPhotoDialog.open,true);assert.equal(elements.taskPhotoLarge.src,photoButton.children[0].src);
   elements.closeTaskPhoto.events.click();assert.equal(elements.taskPhotoDialog.open,false);assert.equal(elements.taskDetailsDialog.open,true);
   await elements.editCalendarTask.events.click();
@@ -86,6 +86,6 @@ test('カレンダーの新規ポップアップから複数ユーザーと周�
   assert.equal(requests.length,2);assert.equal(requests[1].operation,'update');assert.equal(requests[1].taskID,12);assert.equal(requests[1].userID,'2');assert.equal(requests[1].taskName,'更新後の予定');assert.equal(requests[1].cycleType,'month');assert.equal(requests[1].cycleValue,'15');
   const updatedButtons=elements.calendar.children.flatMap(week=>week.children).flatMap(day=>day.children[1]?.children||[]).flatMap(item=>item.children);
   updatedButtons.find(button=>button.textContent.includes('更新後の予定')).events.click();
-  const updatedPhoto=elements.taskDetails.children.at(-1).children[0];assert.equal(updatedPhoto.children[0].src,'/family/api/tasks/12/photo?v=task%2F12-new.jpg');
-  updatedPhoto.events.click();assert.equal(elements.taskPhotoLarge.src,'/family/api/tasks/12/photo?v=task%2F12-new.jpg');
+  const updatedPhoto=elements.taskDetails.children.at(-1).children[0];assert.match(updatedPhoto.children[0].src,/^\/family\/api\/tasks\/12\/photo\?v=task%2F12-new.jpg&view=/);
+  updatedPhoto.events.click();assert.equal(elements.taskPhotoLarge.src,updatedPhoto.children[0].src);
 });

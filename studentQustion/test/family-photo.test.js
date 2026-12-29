@@ -17,7 +17,7 @@ test('タスク写真の撮影・選択、プレビューと送信形式',()=>{
   const source=fs.readFileSync(path.join(__dirname,'../app/family/common.js'),'utf8');
   const {picker,request}=vm.runInNewContext(source+'\n({picker:createTaskPhotoPicker,request:taskPhotoRequest})',{document,URL,FormData,JSON,encodeURIComponent});
   const ui=picker({taskID:12,photoPath:'task/example.png'}),controls=ui.element.children[1],camera=controls.children[1],fileInput=controls.children[3],preview=ui.element.children[3];
-  assert.equal(camera.attributes.capture,'environment');assert.equal(fileInput.attributes.capture,undefined);assert.equal(preview.src,'/family/api/tasks/12/photo?v=task%2Fexample.png');
+  assert.equal(camera.attributes.capture,'environment');assert.equal(fileInput.attributes.capture,undefined);assert.match(preview.src,/^\/family\/api\/tasks\/12\/photo\?v=task%2Fexample.png&view=\d+-\d+$/);
   assert.notEqual(picker({taskID:12,photoPath:'task/new.png'}).element.children[3].src,preview.src);
   controls.children[0].events.click();assert.equal(camera.clicked,true);
   const file={name:'test.png',type:'image/png',size:100};fileInput.files=[file];fileInput.events.change();assert.equal(ui.getFile(),file);assert.equal(preview.src,'blob:photo');

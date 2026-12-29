@@ -19,15 +19,18 @@ const tables = {tiles:'family_Tiles',tasks:'family_Tasks',links:'family_Links'};
 const photoRoot=path.resolve(process.env.STUDENT_UPLOAD_DIR||path.join(__dirname,'..','uploads'));
 const photoUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024,files:1,fields:1,fieldSize:65536}}).single('photo');
 function taskPayload(req){if(!req.is('multipart/form-data'))return req.body;try{const data=JSON.parse(req.body.payload);if(!data||Array.isArray(data)||typeof data!=='object')throw new Error();return data;}catch{problem('入力内容が不正です。');}}
-function taskPhotoFile(relative,id){if(typeof relative!=='string'||!new RegExp('^task/'+id+'-[0-9a-f-]{36}\\.(jpg|png)$').test(relative))problem('写真が見つかりません。',404);return path.join(photoRoot,relative);}
-async function writeTaskPhoto(tx,file,id,created,retired){
+function taskPhotoFile(relative,id){if(typeof relative!=='string'||!new RegExp('^task/'+id+'(?:-[0-9a-f-]{36})?\\.(jpg|png)$').test(relative))problem('写真が見つかりません。',404);return path.join(photoRoot,relative);}
+async function writeTaskPhoto(tx,file,id,created,retired,backups){
   if(!file)return;
-  const {ext}=imageType(file.buffer,file.originalname),relative=`task/${id}-${randomUUID()}.${ext}`,target=taskPhotoFile(relative,id);
-  await fs.mkdir(path.dirname(target),{recursive:true});const handle=await fs.open(target,'wx');created.push(target);try{await handle.writeFile(file.buffer);}finally{await handle.close();}
   const [old]=await tx.run('SELECT photoPath FROM family_Tasks WHERE taskID=?',[id]);
+  const {ext}=imageType(file.buffer,file.originalname),relative=`task/${id}.${ext}`,target=taskPhotoFile(relative,id),oldTarget=old?.photoPath?taskPhotoFile(old.photoPath,id):null;
+  await fs.mkdir(path.dirname(target),{recursive:true});
+  if(oldTarget===target){const backup=target+'.backup-'+randomUUID();try{await fs.rename(target,backup);backups.push({target,backup});}catch(error){if(error.code!=='ENOENT')throw error;}}
+  const handle=await fs.open(target,'wx');created.push(target);try{await handle.writeFile(file.buffer);}finally{await handle.close();}
   await tx.run('UPDATE family_Tasks SET photoPath=? WHERE taskID=?',[relative,id]);
-  if(old?.photoPath)retired.push(taskPhotoFile(old.photoPath,id));
+  if(oldTarget&&oldTarget!==target)retired.push(oldTarget);
 }
+async function rollbackPhotos(created,backups){await discardPhotos(created);for(const {target,backup} of backups.reverse())await fs.rename(backup,target);}
 async function discardPhotos(files){await Promise.all(files.map(file=>fs.unlink(file).catch(error=>{if(error.code!=='ENOENT')console.error('タスク写真削除エラー:',error.message);})));}
 function passwordHash(password) { const salt=randomBytes(16).toString('hex'); return `${salt}:${scryptSync(password,salt,32).toString('hex')}`; }
 function verify(password, stored) {
@@ -305,13 +308,13 @@ function attach(app) {
     if (!admin && userID!==req.familyUser.userID) problem('他のユーザーには登録できません。',403);
     if(typeof taskName!=='string'||!taskName.trim()||taskName.length>200||!validDate(fromdate) || (todate && !validDate(todate)) || (todate && todate<fromdate))problem('内容と日付を正しく入力してください。');
     if(!validTime(startTime)||!validTime(endTime))problem('時間を正しく入力してください。');
-    const db=await cds.connect.to('db'),created=[],retired=[];let taskID;
+    const db=await cds.connect.to('db'),created=[],retired=[],backups=[];let taskID;
     try{await db.tx(async tx=>{
       if (!(await tx.run('SELECT userID FROM family_Users WHERE userID=? AND delFlag=0',[userID])).length) problem('ユーザーが見つかりません。');
       taskID=await nextTaskID(tx);
       await tx.run('INSERT INTO family_Tasks (taskID,userID,taskName,sortid,taskType,fromdate,startTime,todate,endTime,status,visible) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[taskID,userID,taskName.trim(),taskID,'once',fromdate,scalar(startTime),todate||null,scalar(endTime),'new','X']);
-      await writeTaskPhoto(tx,req.file,taskID,created,retired);
-    });}catch(error){await discardPhotos(created);throw error;}await discardPhotos(retired);res.status(201).json({taskID});
+      await writeTaskPhoto(tx,req.file,taskID,created,retired,backups);
+    });}catch(error){await rollbackPhotos(created,backups);throw error;}await discardPhotos([...retired,...backups.map(item=>item.backup)]);res.status(201).json({taskID});
   }));
   router.post('/calendar-task',photoUpload,run((req,res)=>saveMaster(req,res,'tasks',true)));
   router.use((req,res,next)=>{if(req.familyUser.userGroup!=='admin')return res.status(403).json({error:'管理者のみ利用できます。'});next();});
@@ -443,7 +446,7 @@ function attach(app) {
     if (kind==='links' && data.linkType==='openweb'){
       try{const url=new URL(data.linkTarget);if(!['http:','https:'].includes(url.protocol)||!url.hostname)throw new Error();}catch{problem('openwebにはhttp(s)のURLを入力してください。');}
     }
-    const db=await cds.connect.to('db'), all=fields[kind],taskIDs=[],createdPhotos=[],retiredPhotos=[];
+    const db=await cds.connect.to('db'), all=fields[kind],taskIDs=[],createdPhotos=[],retiredPhotos=[],photoBackups=[];
     try{await db.tx(async tx=>{
       if(calendarMode && req.familyUser.userGroup!=='admin'){
         if(targetUsers.some(userID=>userID!==req.familyUser.userID))problem('自分以外のタスクは変更できません。',403);
@@ -483,10 +486,10 @@ function attach(app) {
       }
       const values=all.map(f=>scalar(data[f]));
       await tx.run(`INSERT INTO ${table} (${all.join(',')}) VALUES (${all.map(()=>'?').join(',')}) ON CONFLICT (${keys.join(',')}) DO UPDATE SET ${all.filter(f=>!keys.includes(f)).map(f=>`${f}=excluded.${f}`).join(',')}`,values);
-      if(kind==='tasks')await writeTaskPhoto(tx,req.file,data.taskID,createdPhotos,retiredPhotos);
+      if(kind==='tasks')await writeTaskPhoto(tx,req.file,data.taskID,createdPhotos,retiredPhotos,photoBackups);
       if(kind==='tasks' && data.fromdate)await tx.run('UPDATE family_Links SET linkName=?,linkTarget=? WHERE taskID=?',[data.taskName,'/family/calendar.html?date='+data.fromdate,data.taskID]);
       }
-    });}catch(error){await discardPhotos(createdPhotos);throw error;}await discardPhotos(retiredPhotos);
+    });}catch(error){await rollbackPhotos(createdPhotos,photoBackups);throw error;}await discardPhotos([...retiredPhotos,...photoBackups.map(item=>item.backup)]);
     res.json(taskIDs.length?{ok:true,taskID:taskIDs[0],taskIDs}:{ok:true});
   }
   router.post('/master/:kind',photoUpload,run((req,res)=>saveMaster(req,res)));

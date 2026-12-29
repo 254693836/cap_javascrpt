@@ -10,7 +10,8 @@ function text(tag,value,cls) {const node=document.createElement(tag);node.textCo
 function message(error) {document.querySelector('#message').textContent=error?.message||error||'';}
 async function currentUser() { try{return await api('/me');}catch(error){if(error.status===401){location.assign('/family/');return null;}throw error;} }
 function dateToday() {return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
-function taskPhotoUrl(row){return '/family/api/tasks/'+encodeURIComponent(row.taskID)+'/photo?v='+encodeURIComponent(row.photoPath||'');}
+let taskPhotoVersion=0;
+function taskPhotoUrl(row){return '/family/api/tasks/'+encodeURIComponent(row.taskID)+'/photo?v='+encodeURIComponent(row.photoPath||'')+'&view='+Date.now()+'-'+(++taskPhotoVersion);}
 function taskPhotoRequest(data,picker){
   const file=picker?.getFile();if(!file)return {method:'POST',body:JSON.stringify(data)};
   const form=new FormData();form.append('payload',JSON.stringify(data));form.append('photo',file,file.name||'photo.jpg');return {method:'POST',body:form};
