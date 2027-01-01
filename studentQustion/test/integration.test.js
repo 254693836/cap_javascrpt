@@ -67,6 +67,17 @@ function form(courseID='02',categoryID='02',answer=true,buffer=png){
 }
 const o='/odata/v4/student/';
 async function act(name,payload){return json(o+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}
+test('PWAのマニフェスト、アイコン、オフライン案内を配信する',async()=>{
+  for(const [name,start] of [['family','/family/'],['student','/student/']]){
+    const response=await fetch(base+'/pwa/'+name+'.webmanifest');assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/manifest\+json/);
+    const manifest=await response.json();assert.equal(manifest.start_url,start);assert.equal(manifest.display,'standalone');assert.equal(manifest.scope,'/');
+    for(const icon of manifest.icons){const result=await fetch(base+icon.src),buffer=Buffer.from(await result.arrayBuffer());assert.equal(result.status,200);assert.equal(result.headers.get('content-type'),'image/png');assert.equal(buffer.readUInt32BE(16),Number(icon.sizes.split('x')[0]));assert.equal(buffer.readUInt32BE(20),Number(icon.sizes.split('x')[1]));}
+  }
+  const worker=await fetch(base+'/service-worker.js');assert.equal(worker.status,200);assert.match(worker.headers.get('cache-control'),/no-cache/);
+  const offline=await fetch(base+'/pwa/offline.html');assert.equal(offline.status,200);assert.match(await offline.text(),/保存したデータ/);
+  for(const asset of ['/pwa/offline-store.js','/pwa/offline-view.js'])assert.equal((await fetch(base+asset)).status,200);
+  for(const route of ['/family/','/student/']){const response=await fetch(base+route);assert.equal(response.status,200);const html=await response.text();assert.match(html,/rel="manifest"/);assert.match(html,/\/pwa\/register\.js/);}
+});
 test('家庭用の初期登録、権限、ホーム、一時タスク、マスタ管理',async()=>{
   const root='/family/api', request=(path,options={})=>fetch(base+root+path,options);
   assert.equal((await request('/setup-status').then(r=>r.json())).setupRequired,true);
@@ -108,6 +119,21 @@ test('家庭用の初期登録、権限、ホーム、一時タスク、マス�
   assert.equal((await get('/master-list/tasks?sortid=abc')).status,400);assert.equal((await get('/master-list/tasks?fromdate=2026-02-30')).status,400);
   const names=await (await get('/task-names?q='+encodeURIComponent('定のテ'))).json();assert.ok(names.some(t=>t.taskName==='予定のテスト'));
   const studentLogin=await post('/login',{userID:'3',password:'student-password'});const studentCookie=studentLogin.headers.get('set-cookie').split(';')[0];
+  const offlineDb=new (require('better-sqlite3'))(path.join(tmp,'db.sqlite'));
+  try{
+    const category=offlineDb.prepare('SELECT courseID,categoryID FROM student_category LIMIT 1').get();
+    const insert=offlineDb.prepare('INSERT INTO student_problemLst (problemID,userID,courseID,categoryID,commTxt,problemPath,status,reviewCnt) VALUES (?,?,?,?,?,?,?,?)');
+    insert.run('offline-test-a','A',category.courseID,category.categoryID,'Aの保存対象','problems/a.png','01',0);
+    insert.run('offline-test-b','B',category.courseID,category.categoryID,'Bの保存対象','problems/b.png','01',0);
+  }finally{offlineDb.close();}
+  assert.equal((await request('/offline-snapshot')).status,401);
+  const ownSnapshot=await (await request('/offline-snapshot',{headers:{Cookie:studentCookie}})).json();
+  assert.ok(ownSnapshot.problems.some(item=>item.problemID==='offline-test-a'));assert.ok(!ownSnapshot.problems.some(item=>item.problemID==='offline-test-b'));
+  assert.ok(ownSnapshot.tasks.every(item=>item.userName==='Cさん'));assert.equal(ownSnapshot.studentMappingMissing,false);
+  assert.equal((await request('/offline-snapshot?userID=1',{headers:{Cookie:studentCookie}})).status,403);
+  const selectedSnapshot=await (await get('/offline-snapshot?userID=3')).json();assert.ok(!selectedSnapshot.problems.some(item=>item.problemID==='offline-test-b'));
+  const allSnapshot=await (await get('/offline-snapshot')).json();assert.ok(allSnapshot.problems.some(item=>item.problemID==='offline-test-a'));assert.ok(allSnapshot.problems.some(item=>item.problemID==='offline-test-b'));
+  const cleanupOfflineDb=new (require('better-sqlite3'))(path.join(tmp,'db.sqlite'));try{cleanupOfflineDb.prepare('DELETE FROM student_problemLst WHERE problemID IN (?,?)').run('offline-test-a','offline-test-b');}finally{cleanupOfflineDb.close();}
   const postPhoto=(url,data,auth,buffer=png)=>{const body=new FormData();body.append('payload',JSON.stringify(data));body.append('photo',new Blob([buffer],{type:'image/png'}),'task.png');return request(url,{method:'POST',headers:{Cookie:auth},body});};
   const multiDates={operation:'create',userIDs:['1','3'],taskName:'複数日テスト',sortid:1,taskType:'once',fromdates:['9998-12-14','9998-12-16','9998-12-14'],todate:'9998-12-17',visible:'X'};
   const multiDateResponse=await postPhoto('/master/tasks',multiDates,cookie);assert.equal(multiDateResponse.status,200);assert.equal((await multiDateResponse.json()).taskIDs.length,4);
@@ -149,6 +175,7 @@ test('家庭用の初期登録、権限、ホーム、一時タスク、マス�
   assert.equal((await request('/tasks/'+photoID+'/photo',{headers:{Cookie:studentCookie}})).status,200);assert.equal((await request('/tasks/'+photoID+'/photo')).status,401);
   assert.equal((await post('/master-user',{userID:'4',userName:'Dさん',userType:'student',userGroup:'1',password:'student-password'},cookie)).status,200);
   const otherLogin=await post('/login',{userID:'4',password:'student-password'}),otherCookie=otherLogin.headers.get('set-cookie').split(';')[0];assert.equal((await request('/tasks/'+photoID+'/photo',{headers:{Cookie:otherCookie}})).status,404);
+  const unmappedSnapshot=await (await request('/offline-snapshot',{headers:{Cookie:otherCookie}})).json();assert.equal(unmappedSnapshot.studentMappingMissing,true);assert.equal(unmappedSnapshot.problems.length,0);
   const updatePhoto={...photoRows[0],operation:'update',taskName:'写真変更'};
   assert.equal((await postPhoto('/calendar-task',updatePhoto,otherCookie)).status,403);
   const replacement=Buffer.concat([png.subarray(0,-12),Buffer.from('replacement'),png.subarray(-12)]);assert.equal((await postPhoto('/calendar-task',updatePhoto,studentCookie,replacement)).status,200);

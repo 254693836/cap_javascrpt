@@ -1,5 +1,5 @@
 'use strict';
-let me, setupRequired=false, lookupTimer,homeStatuses=[],homeUser='',homeLoadSequence=0,homeTaskPhoto=null;
+let me, setupRequired=false, lookupTimer,homeStatuses=[],homeUser='',homeLoadSequence=0,homeTaskPhoto=null,offlineCheckSequence=0;
 const $=id=>document.getElementById(id);
 function updateHomeTitle(){
   if(!me)return;
@@ -135,6 +135,8 @@ $('loginForm').addEventListener('submit',async event=>{
 async function showHome(){
   const sequence=++homeLoadSequence,data=await api('/home'+(homeUser?'?userID='+encodeURIComponent(homeUser):''));if(sequence!==homeLoadSequence)return;
   homeStatuses=data.statuses||[];$('login').classList.add('hidden');$('home').classList.remove('hidden');$('navigation').classList.remove('hidden');updateHomeTitle();
+  await refreshOfflineAvailability();
+  if(sequence!==homeLoadSequence)return;
   $('homeUserFilterLabel').classList.toggle('hidden',me.userGroup!=='admin');
   if(me.userGroup==='admin'){const all=text('option','すべて');all.value='';$('homeUserFilter').replaceChildren(all,...(data.users||[]).map(user=>{const option=text('option',user.userName);option.value=user.userID;return option;}));$('homeUserFilter').value=homeUser;}
   for(const level of ['top','bottom']) {const area=$(level+'Links');area.replaceChildren();for(const link of data.links.filter(x=>x.displayLevel===level&&['web','openweb'].includes(x.linkType)))area.appendChild(makeLink(link));}
@@ -164,6 +166,40 @@ async function weather(card){
 }
 function weatherName(code){if(code===0)return '晴れ';if(code<=3)return '曇り';if(code<=48)return '霧';if(code<=67||code>=80&&code<=82)return '雨';if(code<=77||code<=86)return '雪';return '雷雨';}
 $('logout').addEventListener('click',async()=>{await api('/logout',{method:'POST'});location.reload();});
+async function refreshOfflineAvailability(){
+  const sequence=++offlineCheckSequence;
+  try{const exists=await window.OfflineStore.hasHome();if(sequence===offlineCheckSequence)$('viewOffline').disabled=!exists;}
+  catch{if(sequence===offlineCheckSequence)$('viewOffline').disabled=true;}
+}
+$('viewOffline').addEventListener('click',()=>{if(!$('viewOffline').disabled)location.assign('/pwa/offline.html');});
+window.addEventListener?.('pageshow',refreshOfflineAvailability);
+function offlineHomeSnapshot(data){
+  const today=data.today||dateToday(),tiles=(data.tiles||[]).filter(tile=>tile.tileID!==1),tileIDs=new Set(tiles.map(tile=>tile.tileID));
+  const tasks=data.tasks||[],history=data.fixedHistory||[],cycles=data.cycles||[],visible=new Set();
+  for(const [id,type] of [[2,'important'],[3,'once'],[5,'loop']]){
+    if(!tileIDs.has(id))continue;
+    const range=type==='loop'?null:reservationRange(type,data.types||[]);
+    for(const task of tasks){
+      if(task.taskType!==type)continue;
+      const included=type==='loop'?fixedTaskVisible(task,history.find(row=>row.taskID===task.taskID),today)&&(!task.cycleType||cycles.some(cycle=>cycle.code===task.cycleType)):reservationInRange(task.fromdate,today,range);
+      if(included)visible.add(task.taskID);
+    }
+  }
+  if(tileIDs.has(6))for(const task of todayTasks(tasks,history,today))visible.add(task.taskID);
+  const rows=tasks.filter(task=>visible.has(task.taskID)).map(({taskID,userName,taskName,taskType,fromdate,startTime,todate,status,cycleType,cycleValue})=>({taskID,userName,taskName,taskType,fromdate,startTime,todate,status,cycleType,cycleValue}));
+  const scope=homeUser?(data.users||[]).find(user=>user.userID===homeUser)?.userName||homeUser:me.userGroup==='admin'?'すべて':me.userName;
+  return {scope,tasks:rows,problems:[],home:{today,tiles:tiles.map(({tileID,tileName})=>({tileID,tileName})),types:(data.types||[]).map(({code,beforeDays,afterDays})=>({code,beforeDays,afterDays})),cycles:cycles.map(({code,name})=>({code,name})),statuses:(data.statuses||[]).map(({code,name})=>({code,name})),fixedHistory:history.filter(row=>visible.has(row.taskID)).map(({taskID,changeDate,status})=>({taskID,changeDate,status})),counts:tileIDs.has(4)?data.counts||[]:[]}};
+}
+$('saveOffline').addEventListener('click',async()=>{
+  const button=$('saveOffline'),status=$('offlineSaveStatus');button.disabled=true;status.textContent='保存中です…';
+  try{
+    const filter=homeUser?'?userID='+encodeURIComponent(homeUser):'';
+    const homeData=await api('/home'+filter),snapshot=offlineHomeSnapshot(homeData);
+    await window.OfflineStore.saveList(snapshot);
+    offlineCheckSequence++;$('viewOffline').disabled=false;
+    status.textContent=`ホームを保存しました：${snapshot.scope}、タスク${snapshot.tasks.length}件。`;
+  }catch(error){status.textContent='保存できませんでした：'+error.message;}finally{button.disabled=false;}
+});
 $('homeUserFilter').addEventListener('change',async()=>{const previous=homeUser;homeUser=$('homeUserFilter').value;try{await showHome();}catch(error){homeUser=previous;$('homeUserFilter').value=previous;message(error);}});
 $('addTask').addEventListener('click',async()=>{try{const users=(await api('/users')).filter(u=>!u.delFlag&&(me.userGroup==='admin'||u.userID===me.userID));$('taskUser').replaceChildren(...users.map(u=>{const option=text('option',u.userName);option.value=u.userID;return option;}));$('taskUser').value=me.userID;$('fromdate').value=dateToday();$('todate').value='';$('startTime').value='';$('endTime').value='';$('taskName').value='';$('taskError').textContent='';homeTaskPhoto?.destroy();homeTaskPhoto=createTaskPhotoPicker();$('homeTaskPhoto').replaceChildren(homeTaskPhoto.element);$('taskDialog').showModal();}catch(error){message(error);}});
 $('cancelTask').addEventListener('click',()=>{$('taskDialog').close();homeTaskPhoto?.destroy();homeTaskPhoto=null;});

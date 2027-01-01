@@ -15,7 +15,7 @@ test('カレンダーのタスクを選択すると全項目を表示して閉�
     showModal(){this.open=true;}
     close(){this.open=false;}
   }
-  const elements=Object.fromEntries(['month','calendar','calendarCycleFilters','previous','next','taskDetailsDialog','taskDetails','closeTaskDetails','taskPhotoDialog','taskPhotoLarge','closeTaskPhoto','taskNavigation','previousTask','nextTask','taskPosition','newCalendarTask','newTaskFromDetails','editCalendarTask','cancelTaskEdit','taskEditForm'].map(id=>[id,new Element(id)]));
+  const elements=Object.fromEntries(['month','calendar','calendarCycleFilters','previous','next','taskDetailsDialog','taskDetails','closeTaskDetails','saveTaskOffline','taskOfflineStatus','taskPhotoDialog','taskPhotoLarge','closeTaskPhoto','taskNavigation','previousTask','nextTask','taskPosition','newCalendarTask','newTaskFromDetails','editCalendarTask','cancelTaskEdit','taskEditForm'].map(id=>[id,new Element(id)]));
   elements.taskEditForm.elements={taskType:new Element('select'),cycleType:new Element('select')};
   const document={querySelector:selector=>elements[selector.slice(1)],createElement:tag=>new Element(tag)};
   const row={taskID:12,userID:'1',userName:'父',taskName:'歯医者',sortid:2,taskType:'loop',cycleType:'week',cycleValue:'月',comment:'持ち物',fromdate:'2026-12-10',calendarDate:'2026-12-10',startTime:'09:15:00',todate:'2026-12-11',endTime:'10:30:00',completedDate:null,status:'doing',visible:'X'};
@@ -55,7 +55,7 @@ test('カレンダーの新規ポップアップから複数ユーザーと周�
     showModal(){this.open=true;}
     close(){this.open=false;}
   }
-  const ids=['month','calendar','calendarCycleFilters','previous','next','taskDetailsDialog','taskDetails','closeTaskDetails','taskPhotoDialog','taskPhotoLarge','closeTaskPhoto','taskNavigation','previousTask','nextTask','taskPosition','newCalendarTask','newTaskFromDetails','editCalendarTask','cancelTaskEdit','taskEditForm','taskEditDialog','taskEditTitle','calendarUserChoices','calendarUserLabel','calendarUser','calendarUsers','calendarStatus','calendarCycleChoice','calendarCycleDays','calendarCycleTypeLabel','calendarCycleValueLabel','calendarTaskPhoto','taskEditError','saveCalendarTask'];
+  const ids=['month','calendar','calendarCycleFilters','previous','next','taskDetailsDialog','taskDetails','closeTaskDetails','saveTaskOffline','taskOfflineStatus','taskPhotoDialog','taskPhotoLarge','closeTaskPhoto','taskNavigation','previousTask','nextTask','taskPosition','newCalendarTask','newTaskFromDetails','editCalendarTask','cancelTaskEdit','taskEditForm','taskEditDialog','taskEditTitle','calendarUserChoices','calendarUserLabel','calendarUser','calendarUsers','calendarStatus','calendarCycleChoice','calendarCycleDays','calendarCycleTypeLabel','calendarCycleValueLabel','calendarTaskPhoto','taskEditError','saveCalendarTask'];
   const elements=Object.fromEntries(ids.map(id=>[id,new Element(id)])),form=elements.taskEditForm;
   form.elements=Object.fromEntries(['taskName','sortid','taskType','cycleType','comment','fromdate','startTime','todate','endTime','completedDate','visible'].map(name=>[name,new Element(name)]));form.elements.status=elements.calendarStatus;
   const document={querySelector:selector=>elements[selector.slice(1)],createElement:tag=>new Element(tag),querySelectorAll:selector=>selector==='#calendarUsers input:checked'?elements.calendarUsers.children.flatMap(label=>label.children).filter(input=>input.type==='checkbox'&&input.checked):[]};
@@ -64,7 +64,8 @@ test('カレンダーの新規ポップアップから複数ユーザーと周�
   const requests=[],api=async(url,options)=>{if(url==='/task-masters')return masters;if(url==='/users')return [{userID:'1',userName:'父',delFlag:false},{userID:'2',userName:'母',delFlag:false}];if(url==='/calendar-task'){const data=JSON.parse(options.body);requests.push(data);if(data.operation==='update'){existing.photoPath='task/12-new.jpg';existing.taskName=data.taskName;}return {taskIDs:[1,2]};}if(url.includes('month=2026-12'))return [existing];return [];};
   const text=(tag,value,cls)=>{const element=new Element(tag);element.textContent=String(value??'');element.className=cls;return element;};
   const taskPhotoUrl=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/family/common.js'),'utf8')+'\ntaskPhotoUrl');
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/family/calendar.js'),'utf8'),{document,URLSearchParams,location:{search:'?date=2026-12-10'},dateToday:()=> '2026-12-10',api,currentUser:async()=>({userID:'1',userGroup:'admin'}),text,message:()=>{},taskPhotoUrl,createTaskPhotoPicker:()=>({element:new Element('div'),destroy(){}}),taskPhotoRequest:data=>({method:'POST',body:JSON.stringify(data)}),Date,Set,Promise});
+  const offlineSaves=[],window={OfflineStore:{saveDetail:async(...args)=>offlineSaves.push(args)}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/family/calendar.js'),'utf8'),{document,window,URLSearchParams,location:{search:'?date=2026-12-10'},dateToday:()=> '2026-12-10',api,currentUser:async()=>({userID:'1',userGroup:'admin'}),text,message:()=>{},taskPhotoUrl,createTaskPhotoPicker:()=>({element:new Element('div'),destroy(){}}),taskPhotoRequest:data=>({method:'POST',body:JSON.stringify(data)}),Date,Set,Promise});
   await new Promise(resolve=>setImmediate(resolve));
   const emptyDay=elements.calendar.children.flatMap(week=>week.children).find(day=>day.children[0].textContent==='12');
   assert.equal(emptyDay.children[2]['aria-label'],'2026-12-12のタスクを新規登録');await emptyDay.events.click();
@@ -88,4 +89,5 @@ test('カレンダーの新規ポップアップから複数ユーザーと周�
   updatedButtons.find(button=>button.textContent.includes('更新後の予定')).events.click();
   const updatedPhoto=elements.taskDetails.children.at(-1).children[0];assert.match(updatedPhoto.children[0].src,/^\/family\/api\/tasks\/12\/photo\?v=task%2F12-new.jpg&view=/);
   updatedPhoto.events.click();assert.equal(elements.taskPhotoLarge.src,updatedPhoto.children[0].src);
+  await elements.saveTaskOffline.events.click();assert.equal(offlineSaves[0][0],'task');assert.equal(offlineSaves[0][1],'12');assert.equal(offlineSaves[0][2].taskName,'更新後の予定');assert.equal(offlineSaves[0][3][0].name,'タスク写真');assert.match(elements.taskOfflineStatus.textContent,/保存しました/);
 });

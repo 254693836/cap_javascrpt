@@ -2,6 +2,16 @@ const cds = require('@sap/cds');
 const express = require('express');
 const path = require('node:path');
 cds.on('bootstrap', app => {
+  const certFile=process.env.HTTPS_CERT_FILE,keyFile=process.env.HTTPS_KEY_FILE;
+  if(certFile||keyFile){
+    if(!certFile||!keyFile)throw new Error('HTTPS_CERT_FILE と HTTPS_KEY_FILE を両方設定してください。');
+    const fs=require('node:fs'),https=require('node:https');
+    const options={cert:fs.readFileSync(certFile),key:fs.readFileSync(keyFile)};
+    app.listen=(...args)=>https.createServer(options,app).listen(...args);
+  }
+  const pwaRoot=path.join(__dirname,'app','pwa');
+  app.get('/service-worker.js',(req,res)=>res.set('Cache-Control','no-cache').sendFile(path.join(pwaRoot,'service-worker.js')));
+  app.use('/pwa',express.static(pwaRoot,{setHeaders:res=>res.set('Cache-Control','no-cache')}));
   require('./srv/images').attach(app);
   require('./srv/family').attach(app);
   const adminRoot = path.join(__dirname, 'app', 'admin');

@@ -13,7 +13,7 @@
     <TextArea value="{/item/commTxt}" liveChange=".onComment" width="100%" rows="3" maxLength="10000" enabled="{/loaded}"/>
     <Text text="回答画像は登録されていません。" visible="{= %{/loaded} &amp;&amp; !%{/item/hasAnswer} }" class="sapUiSmallMarginTop"/>
     <Image src="{/answerSrc}" visible="{= !!%{/answerSrc} }" densityAware="false" decorative="false" alt="回答画像" width="100%" class="studentImage sapUiSmallMarginTop" press=".onAnswerZoom"/>
-    <HBox class="sapUiSmallMarginTop"><Button text="問題更新" press=".onProblemImageUpdate" enabled="{/loaded}" class="sapUiTinyMarginEnd"/><Button text="回答更新" press=".onAnswerImageUpdate" enabled="{/loaded}"/></HBox>
+    <HBox class="sapUiSmallMarginTop" wrap="Wrap"><Button text="問題更新" press=".onProblemImageUpdate" enabled="{/loaded}" class="sapUiTinyMarginEnd"/><Button text="回答更新" press=".onAnswerImageUpdate" enabled="{/loaded}"/></HBox>
   </VBox></content>
  </Page>
 </mvc:View>

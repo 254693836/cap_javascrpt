@@ -1,4 +1,4 @@
-sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel"], function(Base,api,JSONModel) {
+sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/MessageToast"], function(Base,api,JSONModel,MessageToast) {
   "use strict";
   const blank=(initial=true)=>({userID:"",courseID:"",categoryID:"",categoryID2:"",commTxt:"",status:"",operator:initial?"le":"eq",reviewCnt:"",createDateFrom:"",createDateTo:"",lastStudyFrom:"",lastStudyTo:"",recommended:initial,sort:"reviewStandardDate",descending:true});
   function validDate(value){
@@ -66,6 +66,18 @@ sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel"], function(
     },
     onSearch:async function(){try{this.busy(true);await this.search();}catch(e){this.error(e);}finally{this.busy(false);}},
     onClear:async function(){this.model().setProperty("/filter",blank(false)); await this.onCourse(); await this.onSearch();},
+    onSaveOffline:async function(){
+      try{this.busy(true);const m=this.model(),users=m.getProperty('/users')||[],categories2=m.getProperty('/categories2')||[];
+        const rows=(m.getProperty('/rows')||[]).map(row=>({...row,userName:users.find(x=>x.userID===row.userID)?.userName||row.userID,category2Name:categories2.find(x=>x.categoryID2===row.categoryID2)?.categoryName||row.categoryID2}));
+        const details=[];
+        for(const row of rows){
+          const id=row.problemID;
+          try{const item=await api.problem(id),images=[{name:'問題写真',url:api.image(id,'problem')}];if(item.hasAnswer)images.push({name:'回答写真',url:api.image(id,'answer')});details.push({data:{...row,...item,userName:row.userName,category2Name:row.category2Name},images});}
+          catch(error){throw new Error('問題 '+id+'：'+error.message);}
+        }
+        await window.OfflineStore.saveStudentList(rows,details);MessageToast.show('検索結果 '+rows.length+'件の明細と写真を保存しました。');
+      }catch(e){this.error(e);}finally{this.busy(false);}
+    },
     onRegister:function(){this.router().navTo("register");},
     onHome:function(){window.location.assign("/family/");},
     onOpen:function(event){

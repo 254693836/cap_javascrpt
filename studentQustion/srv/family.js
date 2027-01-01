@@ -202,6 +202,20 @@ function attach(app) {
   router.get('/me',(req,res)=>res.json(req.familyUser));
   router.get('/users',run(async(req,res)=>{const db=await cds.connect.to('db');res.json(await db.run('SELECT userID,userName,userType,userGroup,studentUserID,delFlag FROM family_Users ORDER BY userID'));}));
   router.get('/student-users',run(async(req,res)=>{const db=await cds.connect.to('db');res.json(await db.run('SELECT userID,userName FROM student_User WHERE delFlag=0 ORDER BY userID'));}));
+  router.get('/offline-snapshot',run(async(req,res)=>{
+    const db=await cds.connect.to('db'),admin=req.familyUser.userGroup==='admin';
+    if(req.query.userID!==undefined&&typeof req.query.userID!=='string')problem('ユーザーが不正です。');
+    const selected=req.query.userID||'';
+    if(!admin&&selected&&selected!==req.familyUser.userID)problem('他のユーザーは選択できません。',403);
+    const familyID=admin?selected:req.familyUser.userID;
+    const [chosen]=familyID?await db.run('SELECT userID,userName,studentUserID FROM family_Users WHERE userID=? AND delFlag=0',[familyID]):[];
+    if(familyID&&!chosen)problem('ユーザーが見つかりません。',404);
+    const today=todayJapan();
+    const tasks=await db.run("SELECT t.taskID,t.taskName,t.taskType,t.fromdate,t.startTime,t.todate,t.status,t.cycleType,t.cycleValue,u.userName,ty.name AS typeName,st.name AS statusName FROM family_Tasks t JOIN family_Users u ON u.userID=t.userID LEFT JOIN family_TaskTypes ty ON ty.code=t.taskType LEFT JOIN family_TaskStatuses st ON st.code=t.status WHERE COALESCE(t.visible,'')<>'' AND (?='' OR t.userID=?) AND (t.taskType<>'loop' OR t.todate IS NULL OR t.todate='' OR t.todate>=?) ORDER BY t.fromdate,t.taskID",[familyID,familyID,today]);
+    const studentID=familyID?(chosen.studentUserID||''):null;
+    const problems=studentID===''?[]:await db.run("SELECT p.problemID,p.commTxt,p.reviewCnt,p.reviewStandardDate,u.userName,c.courseName,k.categoryName,s.statusName FROM student_problemLst p LEFT JOIN student_User u ON u.userID=p.userID LEFT JOIN student_course c ON c.courseID=p.courseID LEFT JOIN student_category k ON k.courseID=p.courseID AND k.categoryID=p.categoryID LEFT JOIN student_status s ON s.statusID=p.status WHERE (? IS NULL OR p.userID=?) ORDER BY p.reviewStandardDate DESC,p.problemID",[studentID,studentID]);
+    res.set('Cache-Control','no-store').json({savedAt:new Date().toISOString(),owner:req.familyUser.userName,scope:chosen?.userName||'すべて',studentMappingMissing:studentID==='',tasks,problems});
+  }));
   router.get('/tasks/:id/photo',run(async(req,res,next)=>{
     const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)problem('写真が見つかりません。',404);
     const db=await cds.connect.to('db'),[task]=await db.run('SELECT userID,photoPath FROM family_Tasks WHERE taskID=?',[id]);

@@ -4,6 +4,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+test('課題一覧から全問題の明細と写真をまとめて保存する',async()=>{
+  let controller,saved,error;let fail=false;
+  const api={problem:async id=>{if(fail&&id==='2')throw new Error('取得失敗');return {problemID:id,hasAnswer:id==='1'};},image:(id,kind)=>`/image/${id}/${kind}`};
+  const sap={ui:{define:(_deps,factory)=>factory({extend:(_name,methods)=>{controller=methods;}},api,function(){},{show(){}})}};
+  const window={OfflineStore:{saveStudentList:async(...args)=>{saved=args;}}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','app','problem-management','webapp','controller','List.controller.js'),'utf8'),{sap,window});
+  const values={'/rows':[{problemID:'1',userID:'A'},{problemID:'2',userID:'A'}],'/users':[{userID:'A',userName:'Aさん'}],'/categories2':[]};
+  controller.model=()=>({getProperty:p=>values[p]});controller.busy=()=>{};controller.error=e=>{error=e;};
+  await controller.onSaveOffline();assert.equal(saved[0].length,2);assert.equal(saved[1][0].data.userName,'Aさん');assert.deepEqual(Array.from(saved[1][0].images,image=>image.name),['問題写真','回答写真']);assert.equal(saved[1][1].images.length,1);
+  saved=undefined;fail=true;await controller.onSaveOffline();assert.match(error.message,/問題 2/);assert.equal(saved,undefined);
+});
+
 test('ステータス選択は編集値を保存後に次へ進み、失敗時は移動しない', async () => {
   let controller, calls=[], navigation=[], fail=false, error;
   const item={problemID:'0202000001',userID:'A',courseID:'02',categoryID:'02',categoryID2:'01',commTxt:'編集内容',status:'01'};

@@ -12,6 +12,7 @@ function setupCycleFilters(){
 }
 function showTaskDetails(rows,index){
   detailRows=rows;detailIndex=index;const row=rows[index];
+  document.querySelector('#taskOfflineStatus').textContent='';
   const labels=[['taskID','タスクID'],['userID','ユーザーID'],['userName','ユーザー名'],['taskName','タスク名'],['sortid','表示順'],['taskType','種類'],['cycleType','周期タイプ'],['cycleValue','周期値'],['comment','コメント'],['fromdate','開始日'],['startTime','開始時間'],['todate','終了日'],['endTime','完了時間'],['completedDate','完了日付'],['status','ステータス'],['visible','表示']];
   const detail=document.querySelector('#taskDetails');detail.replaceChildren();
   for(const [name,label] of labels){
@@ -106,6 +107,13 @@ async function saveCalendarTask(event){
 }
 document.querySelector('#previous').addEventListener('click',()=>move(-1));document.querySelector('#next').addEventListener('click',()=>move(1));
 document.querySelector('#closeTaskDetails').addEventListener('click',()=>document.querySelector('#taskDetailsDialog').close());
+document.querySelector('#saveTaskOffline').addEventListener('click',async()=>{
+  const row=detailRows[detailIndex],button=document.querySelector('#saveTaskOffline'),status=document.querySelector('#taskOfflineStatus');if(!row)return;
+  button.disabled=true;status.textContent='保存中です…';
+  try{const data=Object.fromEntries(['taskID','userID','userName','taskName','sortid','taskType','cycleType','cycleValue','comment','fromdate','startTime','todate','endTime','completedDate','status','calendarDate','historyStatus'].map(name=>[name,row[name]??null]));data.typeName=taskMasters.types.find(x=>x.code===row.taskType)?.name||row.taskType;data.statusName=taskMasters.statuses.find(x=>x.code===row.status)?.name||row.status;data.visibleLabel=row.visible?'表示':'非表示';
+    await window.OfflineStore.saveDetail('task',String(row.taskID),data,row.photoPath?[{name:'タスク写真',url:taskPhotoUrl(row)}]:[]);status.textContent=row.photoPath?'このタスクと写真を保存しました。':'このタスクを保存しました。';
+  }catch(error){status.textContent='保存できませんでした：'+error.message;}finally{button.disabled=false;}
+});
 document.querySelector('#closeTaskPhoto').addEventListener('click',()=>document.querySelector('#taskPhotoDialog').close());
 document.querySelector('#previousTask').addEventListener('click',()=>{if(detailIndex>0)showTaskDetails(detailRows,detailIndex-1);});
 document.querySelector('#nextTask').addEventListener('click',()=>{if(detailIndex+1<detailRows.length)showTaskDetails(detailRows,detailIndex+1);});

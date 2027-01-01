@@ -70,7 +70,7 @@ test('重要・臨時予約を2行で表示し、完了操作を反映する',as
     addEventListener(name,handler){this.events[name]=handler;}
     setAttribute(name,value){this[name]=value;}
   }
-  const ids=['login','home','navigation','homeTitle','homeUserFilterLabel','homeUserFilter','topLinks','bottomLinks','tiles','loginForm','logout','addTask','cancelTask','taskName','taskForm'];
+  const ids=['login','home','navigation','homeTitle','homeUserFilterLabel','homeUserFilter','topLinks','bottomLinks','tiles','loginForm','logout','addTask','cancelTask','taskName','taskForm','saveOffline','viewOffline','offlineSaveStatus'];
   const elements=Object.fromEntries(ids.map(id=>[id,new Element(id)]));
   const document={getElementById:id=>elements[id],createElement:tag=>new Element(tag),title:''};
   const tasks=[
@@ -85,6 +85,7 @@ test('重要・臨時予約を2行で表示し、完了操作を反映する',as
   const types=[{code:'important',name:'重要',sortid:1,beforeDays:50,afterDays:300},{code:'once',name:'一時',sortid:2,beforeDays:5,afterDays:10},{code:'loop',name:'固定',sortid:3,beforeDays:0,afterDays:30}],statuses=['new','doing','over'].map(code=>({code,name:code})),fixedHistory=[];
   const calls=[],api=async(url,options)=>{
     if(url==='/setup-status')return {setupRequired:false};if(url==='/me')return {userID:'1',userName:'父',userGroup:'admin'};
+    if(url.startsWith('/offline-snapshot'))return {scope:url.includes('userID=2')?'母':'すべて',tasks:[],problems:[],studentMappingMissing:false};
     if(url==='/home'||url.startsWith('/home?userID=')){const selected=url.includes('?')?decodeURIComponent(url.split('=')[1]):'';return {today:'2026-12-28',links:[{displayLevel:'top',linkType:'web',linkName:'学生',linkTarget:'/student/'},{displayLevel:'top',linkType:'openweb',linkName:'Google',linkTarget:'https://www.google.com/'},{displayLevel:'top',linkType:'file',linkName:'旧ファイル',linkTarget:'\\old.xlsx'}],counts:[],tiles:[{tileID:2,tileName:'重要一覧'},{tileID:3,tileName:'臨時予約'},{tileID:5,tileName:'固定タスク'},{tileID:6,tileName:'当日タスク'}],tasks:selected?tasks.filter(task=>task.userID===selected):tasks,types,statuses,cycles:[{code:'daily',name:'毎日'}],fixedHistory,users:[{userID:'1',userName:'父'},{userID:'2',userName:'母'}]};}
     if(url==='/tasks/6/fixed-status'){const {status}=JSON.parse(options.body);fixedHistory.splice(0,fixedHistory.length,{taskID:6,changeDate:'2026-12-28',status});return {status};}
     if(url==='/task-master/types'){const data=JSON.parse(options.body);Object.assign(types.find(t=>t.code===data.code),data);return {ok:true};}
@@ -94,7 +95,8 @@ test('重要・臨時予約を2行で表示し、完了操作を反映する',as
   };
   const text=(tag,value,cls)=>{const element=new Element(tag);element.textContent=String(value??'');element.className=cls;return element;};
   const saved=new Map(),localStorage={getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)};
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/family/home.js'),'utf8'),{document,api,text,localStorage,dateToday:()=> '2026-12-28',message:()=>{},setInterval:()=>0,setTimeout,clearTimeout,Date,Intl,encodeURIComponent});
+  const offlineSnapshots=[],windowEvents={},window={addEventListener:(name,fn)=>{windowEvents[name]=fn;},OfflineStore:{saveList:async data=>offlineSnapshots.push(data),hasHome:async()=>offlineSnapshots.length>0}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/family/home.js'),'utf8'),{window,document,api,text,localStorage,dateToday:()=> '2026-12-28',message:()=>{},setInterval:()=>0,setTimeout,clearTimeout,Date,Intl,encodeURIComponent});
   await new Promise(resolve=>setImmediate(resolve));
   const descendants=node=>[node,...node.children.flatMap(descendants)];
   assert.equal(descendants(elements.tiles).filter(node=>node.tag==='img').length,0);
@@ -109,5 +111,12 @@ test('重要・臨時予約を2行で表示し、完了操作を反映する',as
   const importantHeading=elements.tiles.children[0].children[0];assert.equal(importantHeading.children[0].value,'50');assert.equal(importantHeading.children[2].value,'300');const importantSelect=elements.tiles.children[0].children[1].children[0].children[1].children[1];importantSelect.value='over';await importantSelect.events.change();assert.equal(calls[2].url,'/tasks/1/status');assert.ok(elements.tiles.children[0].children[1].children[0].classList.contains('home-task-done'));const before=elements.tiles.children[0].children[0].children[0];before.value='49';await before.events.change();assert.equal(types[0].beforeDays,49);assert.equal(types[1].afterDays,11);
   const fixed=elements.tiles.children[2];assert.equal(fixed.children[0].textContent,'固定タスク');assert.equal(fixed.children[1].textContent,'毎日');const fixedItem=fixed.children[2].children[0],fixedSelect=fixedItem.children[0].children[1];assert.equal(fixedItem.children[1].children[0].textContent,'次：26-12-28(月) 11:30');assert.equal(fixedItem.children[1].children[1].children[1].textContent,'0');assert.equal(fixedSelect.value,'new');fixedSelect.value='over';await fixedSelect.events.change();assert.equal(fixedHistory[0].status,'over');assert.equal(tasks.find(t=>t.taskID===6).status,'doing');assert.ok(elements.tiles.children[2].children[2].children[0].classList.contains('home-task-done'));assert.equal(elements.tiles.children[2].children[2].children[0].children[0].children[1].disabled,true);
   assert.equal(elements.tiles.children[3].children[1].children.length,1);assert.equal(elements.tiles.children[3].children[1].children[0].children[0].children[1].value,'over');assert.equal(elements.tiles.children[3].children[1].children[0].children[1].children[0].textContent,'毎日_次：26-12-28(月) 11:30');
-  assert.equal(elements.homeTitle.textContent,'父26-12-28(月)');assert.equal(elements.homeUserFilter.children.length,3);elements.homeUserFilter.value='2';await elements.homeUserFilter.events.change();assert.equal(elements.tiles.children[1].children[1].children.length,1);assert.equal(elements.tiles.children[1].children[1].children[0].children[0].children[0].textContent,'母：予約');assert.equal(elements.tiles.children[3].children[1].textContent,'対象はありません。');elements.homeUserFilter.value='';await elements.homeUserFilter.events.change();assert.equal(elements.tiles.children[1].children[1].children.length,3);
+  assert.equal(elements.homeTitle.textContent,'父26-12-28(月)');assert.equal(elements.homeUserFilter.children.length,3);elements.homeUserFilter.value='2';await elements.homeUserFilter.events.change();assert.equal(elements.tiles.children[1].children[1].children.length,1);assert.equal(elements.tiles.children[1].children[1].children[0].children[0].children[0].textContent,'母：予約');assert.equal(elements.tiles.children[3].children[1].textContent,'対象はありません。');
+  assert.equal(elements.viewOffline.disabled,true);
+  let finishOldCheck;window.OfflineStore.hasHome=()=>new Promise(resolve=>{finishOldCheck=resolve;});const oldCheck=windowEvents.pageshow();
+  await elements.saveOffline.events.click();assert.equal(elements.viewOffline.disabled,false);finishOldCheck(false);await oldCheck;assert.equal(elements.viewOffline.disabled,false);
+  window.OfflineStore.hasHome=async()=>offlineSnapshots.length>0;
+  assert.equal(offlineSnapshots[0].scope,'母');assert.equal(offlineSnapshots[0].home.today,'2026-12-28');assert.equal(offlineSnapshots[0].home.tiles[0].tileName,'重要一覧');assert.deepEqual(Array.from(offlineSnapshots[0].tasks,row=>row.taskID),[2]);assert.equal(offlineSnapshots[0].tasks[0].photoPath,undefined);assert.equal(offlineSnapshots[0].problems.length,0);assert.match(elements.offlineSaveStatus.textContent,/保存しました：母/);
+  elements.homeUserFilter.value='';await elements.homeUserFilter.events.change();assert.equal(elements.tiles.children[1].children[1].children.length,3);
+  await elements.saveOffline.events.click();assert.deepEqual(Array.from(offlineSnapshots[1].tasks,row=>row.taskID),[1,2,3,4,6]);assert.ok(offlineSnapshots[1].tasks.every(row=>row.photoPath===undefined));assert.equal(offlineSnapshots[1].problems.length,0);
 });
