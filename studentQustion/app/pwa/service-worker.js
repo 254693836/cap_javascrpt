@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='family-offline-v21',OFFLINE='/pwa/offline.html',ASSETS=[OFFLINE,'/pwa/offline-store.js','/pwa/offline-view.js'];
+const CACHE='family-offline-v25',OFFLINE='/pwa/offline.html',ASSETS=[OFFLINE,'/pwa/offline-store.js','/pwa/offline-view.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('family-offline-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 async function networkPage(request){

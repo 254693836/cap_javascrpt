@@ -69,13 +69,16 @@ sap.ui.define(["./Base","../model/api","sap/ui/model/json/JSONModel","sap/m/Mess
     onSaveOffline:async function(){
       try{this.busy(true);const m=this.model(),users=m.getProperty('/users')||[],categories2=m.getProperty('/categories2')||[];
         const rows=(m.getProperty('/rows')||[]).map(row=>({...row,userName:users.find(x=>x.userID===row.userID)?.userName||row.userID,category2Name:categories2.find(x=>x.categoryID2===row.categoryID2)?.categoryName||row.categoryID2}));
+        const user=await api.request('/family/api/me');let selected='';
+        try{const saved=JSON.parse(sessionStorage.getItem('familyHomeSelection')||'null');if(saved?.owner===user.userID&&user.userGroup==='admin')selected=saved.userID||'';}catch(_){}
+        const homeData=await api.request('/family/api/home'+(selected?'?userID='+encodeURIComponent(selected):'')),home=window.OfflineHomeSnapshot.create(homeData,user,selected);
         const details=[];
         for(const row of rows){
           const id=row.problemID;
           try{const item=await api.problem(id),images=[{name:'問題写真',url:api.image(id,'problem')}];if(item.hasAnswer)images.push({name:'回答写真',url:api.image(id,'answer')});details.push({data:{...row,...item,userName:row.userName,category2Name:row.category2Name},images});}
           catch(error){throw new Error('問題 '+id+'：'+error.message);}
         }
-        await window.OfflineStore.saveStudentList(rows,details);MessageToast.show('検索結果 '+rows.length+'件の明細と写真を保存しました。');
+        await window.OfflineStore.saveStudentList(rows,details,home);MessageToast.show('ホームと課題 '+rows.length+'件の明細・写真を保存しました。');
       }catch(e){this.error(e);}finally{this.busy(false);}
     },
     onRegister:function(){this.router().navTo("register");},

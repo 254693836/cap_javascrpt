@@ -4,7 +4,7 @@
   function text(tag,value,cls){const element=document.createElement(tag);element.textContent=value??'';if(cls)element.className=cls;return element;}
   function add(parent,tag,value,cls){const element=text(tag,value,cls);parent.appendChild(element);return element;}
   function showDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?'不明':date.toLocaleString('ja-JP');}
-  function removeButton(container,record,label='この保存データを削除'){const button=add(container,'button',label);button.type='button';button.addEventListener('click',async()=>{const message=record.kind==='studentList'?'課題一覧と、一覧に含まれる問題の明細・写真をこの端末から削除しますか？':'この端末に保存したデータを削除しますか？';if(!confirm(message))return;try{await window.OfflineStore.remove(record.key);await render();}catch(e){error.textContent='削除できませんでした：'+e.message;}});}
+  function removeButton(container,record,label='この保存データを削除'){const button=add(container,'button',label);button.type='button';button.addEventListener('click',async()=>{const message=record.kind==='studentList'?'家庭ホームと課題一覧、問題明細・写真の保存データをこの端末から削除しますか？':'この端末に保存したデータを削除しますか？';if(!confirm(message))return;try{await window.OfflineStore.remove(record.key);await render();}catch(e){error.textContent='削除できませんでした：'+e.message;}});}
   function taskLine(item){const values=[item.userName,item.taskName,item.typeName||item.taskType,item.fromdate,item.startTime?.slice(0,5),item.todate?'終了 '+item.todate:'',item.taskType==='loop'?'':item.statusName||item.status];return values.filter(Boolean).join('　');}
   function problemLine(item){return [item.userName,item.problemID,item.courseName,item.categoryName,item.commTxt,item.statusName,item.reviewStandardDate?'復習標準日 '+item.reviewStandardDate:''].filter(Boolean).join('　');}
   function dateInfo(value,today){
@@ -43,7 +43,7 @@
     for(const tile of home.tiles){
       if(tile.tileID===1)continue;
       const card=document.createElement('article');card.className='offline-tile';grid.appendChild(card);add(card,'h3',tile.tileName||'タスク');
-      if(tile.tileID===4){if(home.counts.length){for(const count of home.counts)add(card,'p',`${count.userName}　予${count.planned}件　累${count.cumulative}件　済${count.done}件`);}else add(card,'p',`保存した課題 ${problems.length}件`);if(studentList)add(card,'p','※保存：'+showDate(studentList.savedAt)+'　'+studentList.data.problems.length+'件','meta');card.className+=' offline-tile-link';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','保存した問題一覧を見る');const open=()=>go('#problems');card.addEventListener('click',open);card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();open();}});continue;}
+      if(tile.tileID===4){if(home.counts.length){for(const count of home.counts)add(card,'p',`${count.userName}　予${count.planned}件　累${count.cumulative}件　済${count.done}件`);}else add(card,'p',`保存した課題 ${problems.length}件`);if(studentList)add(card,'p','保存：'+showDate(studentList.savedAt)+'　'+studentList.data.problems.length+'件','meta');card.className+=' offline-tile-link';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','保存した問題一覧を見る');const open=()=>go('#problems');card.addEventListener('click',open);card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();open();}});continue;}
       const type={2:'important',3:'once',5:'loop'}[tile.tileID];
       let rows=type?tasks.filter(task=>task.taskType===type):tile.tileID===6?tasks.filter(task=>['important','once'].includes(task.taskType)?task.fromdate===home.today:task.taskType==='loop'&&(!task.todate||task.todate>=home.today)&&((task.fromdate&&task.fromdate<=home.today)||home.fixedHistory.some(item=>item.taskID===task.taskID&&item.changeDate===home.today))):[];
       if(type==='loop')rows=rows.filter(task=>fixedVisible(task,home.fixedHistory,home.today));
@@ -65,7 +65,6 @@
     if(!snapshot)add(section,'p','課題一覧は保存されていません。');
     else{add(section,'p','保存：'+showDate(snapshot.savedAt)+'　'+rows.length+'件','meta');
       for(const row of rows){const button=add(section,'button',problemLine(row)||row.problemID);button.type='button';button.addEventListener('click',()=>go('#problem='+encodeURIComponent(row.problemID)));section.appendChild(document.createElement('br'));}}
-    add(section,'p','写真を見るには、オンライン時に課題一覧から保存してください。','meta');
   }
   function showProblem(records,id){
     const snapshot=records.find(r=>r.kind==='studentList')||records.find(r=>r.kind==='list');
@@ -84,6 +83,7 @@
     try{
       const records=await window.OfflineStore.list();if(location.hash==='#problems'){showProblems(records);return;}if(location.hash?.startsWith('#problem=')){try{showProblem(records,decodeURIComponent(location.hash.slice(9)));}catch{add(content,'p','問題IDが正しくありません。');}return;}if(!records.length){add(content,'p','保存したデータはありません。自宅で接続中に「off-line保存」を押してください。');return;}
       const detailView=location.hash==='#details';
+      if(!detailView&&!records.some(record=>record.kind==='list'||record.kind==='studentList')){add(content,'p','家庭ホームと課題一覧の保存データはありません。');return;}
       if(detailView){const header=document.createElement('section');content.appendChild(header);add(header,'h2','個別に保存した明細');const back=add(header,'button','ホームへ');back.addEventListener('click',()=>go(''));if(!records.some(record=>record.kind==='task'||record.kind==='problem'))add(header,'p','個別に保存した明細はありません。');}
       for(const record of records.sort((a,b)=>String(b.savedAt).localeCompare(String(a.savedAt)))){
         if(detailView?!['task','problem'].includes(record.kind):['task','problem','studentList'].includes(record.kind))continue;
@@ -99,7 +99,7 @@
         }
         if(detailView)removeButton(section,record);
       }
-      if(!detailView){const student=records.find(record=>record.kind==='studentList'),home=records.find(record=>record.kind==='list');if(student||home){const actions=document.createElement('section');content.appendChild(actions);if(student)removeButton(actions,student,'一時問題削除');if(home)removeButton(actions,home,'一時HomePage削除');}}
+      if(!detailView){const student=records.find(record=>record.kind==='studentList');if(student){const actions=document.createElement('section');content.appendChild(actions);removeButton(actions,student,'一時問題削除');}}
     }catch(e){error.textContent='保存データを読み込めませんでした：'+e.message;}
   }
   window.addEventListener?.('hashchange',render);

@@ -6,13 +6,14 @@ const vm = require('node:vm');
 
 test('課題一覧から全問題の明細と写真をまとめて保存する',async()=>{
   let controller,saved,error;let fail=false;
-  const api={problem:async id=>{if(fail&&id==='2')throw new Error('取得失敗');return {problemID:id,hasAnswer:id==='1'};},image:(id,kind)=>`/image/${id}/${kind}`};
+  const api={request:async url=>url==='/family/api/me'?{userID:'1',userGroup:'admin'}:{today:'2027-01-01'},problem:async id=>{if(fail&&id==='2')throw new Error('取得失敗');return {problemID:id,hasAnswer:id==='1'};},image:(id,kind)=>`/image/${id}/${kind}`};
   const sap={ui:{define:(_deps,factory)=>factory({extend:(_name,methods)=>{controller=methods;}},api,function(){},{show(){}})}};
-  const window={OfflineStore:{saveStudentList:async(...args)=>{saved=args;}}};
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','app','problem-management','webapp','controller','List.controller.js'),'utf8'),{sap,window});
+  const window={OfflineStore:{saveStudentList:async(...args)=>{saved=args;}},OfflineHomeSnapshot:{create:(data,user,selected)=>({home:data,selected})}};
+  const sessionStorage={getItem:()=>JSON.stringify({owner:'1',userID:'2'})};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','app','problem-management','webapp','controller','List.controller.js'),'utf8'),{sap,window,sessionStorage});
   const values={'/rows':[{problemID:'1',userID:'A'},{problemID:'2',userID:'A'}],'/users':[{userID:'A',userName:'Aさん'}],'/categories2':[]};
   controller.model=()=>({getProperty:p=>values[p]});controller.busy=()=>{};controller.error=e=>{error=e;};
-  await controller.onSaveOffline();assert.equal(saved[0].length,2);assert.equal(saved[1][0].data.userName,'Aさん');assert.deepEqual(Array.from(saved[1][0].images,image=>image.name),['問題写真','回答写真']);assert.equal(saved[1][1].images.length,1);
+  await controller.onSaveOffline();assert.equal(saved[0].length,2);assert.equal(saved[1][0].data.userName,'Aさん');assert.deepEqual(Array.from(saved[1][0].images,image=>image.name),['問題写真','回答写真']);assert.equal(saved[1][1].images.length,1);assert.equal(saved[2].selected,'2');
   saved=undefined;fail=true;await controller.onSaveOffline();assert.match(error.message,/問題 2/);assert.equal(saved,undefined);
 });
 

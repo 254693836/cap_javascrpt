@@ -46,9 +46,9 @@ test('一覧をホームのタイルに分け、保存時の件数と期限を�
   assert.ok(!all.some(node=>node.textContent==='個別に保存した明細を見る'));
   assert.ok(!all.some(node=>node.textContent==='課題一覧を見る'));
   const actions=elements.offlineContent.children.at(-1);
-  assert.deepEqual(actions.children.map(node=>node.textContent),['一時問題削除','一時HomePage削除']);
+  assert.deepEqual(actions.children.map(node=>node.textContent),['一時問題削除']);
   const problemTile=tiles.find(tile=>tile.children.some(child=>child.textContent==='問題一覧'));
-  assert.ok(problemTile.children.some(child=>child.textContent.startsWith('※保存：')&&child.textContent.endsWith('　2件')));
+  assert.ok(problemTile.children.some(child=>child.textContent.startsWith('保存：')&&child.textContent.endsWith('　2件')));
   assert.ok(!all.some(node=>node.tag==='h2'&&node.textContent==='課題記録（保存済み一覧）'));
   assert.equal(problemTile.role,'button');problemTile.events.click();await new Promise(resolve=>setImmediate(resolve));assert.equal(location.hash,'#problems');
   let current=nodes(elements.offlineContent);assert.ok(current.some(node=>node.textContent==='課題記録（保存済み一覧）'));

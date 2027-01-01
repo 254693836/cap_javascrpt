@@ -95,9 +95,10 @@ test('重要・臨時予約を2行で表示し、完了操作を反映する',as
   };
   const text=(tag,value,cls)=>{const element=new Element(tag);element.textContent=String(value??'');element.className=cls;return element;};
   const saved=new Map(),localStorage={getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)};
-  const offlineSnapshots=[],windowEvents={},window={addEventListener:(name,fn)=>{windowEvents[name]=fn;},OfflineStore:{saveList:async data=>offlineSnapshots.push(data),hasHome:async()=>offlineSnapshots.length>0}};
+  let offlineExists=false;const windowEvents={},window={OfflineStore:{hasHome:async()=>offlineExists},addEventListener:(name,handler)=>{windowEvents[name]=handler;}};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../app/family/home.js'),'utf8'),{window,document,api,text,localStorage,dateToday:()=> '2026-12-28',message:()=>{},setInterval:()=>0,setTimeout,clearTimeout,Date,Intl,encodeURIComponent});
   await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(elements.viewOffline.hidden,true);offlineExists=true;await windowEvents.pageshow();assert.equal(elements.viewOffline.hidden,false);offlineExists=false;await windowEvents.pageshow();assert.equal(elements.viewOffline.hidden,true);
   const descendants=node=>[node,...node.children.flatMap(descendants)];
   assert.equal(descendants(elements.tiles).filter(node=>node.tag==='img').length,0);
   assert.equal(elements.topLinks.children.length,2);assert.equal(elements.topLinks.children[0].href,'/student/');assert.equal(elements.topLinks.children[0].target,undefined);assert.equal(elements.topLinks.children[1].href,'https://www.google.com/');assert.equal(elements.topLinks.children[1].target,'_blank');assert.equal(elements.topLinks.children[1].rel,'noopener noreferrer');
@@ -112,11 +113,5 @@ test('重要・臨時予約を2行で表示し、完了操作を反映する',as
   const fixed=elements.tiles.children[2];assert.equal(fixed.children[0].textContent,'固定タスク');assert.equal(fixed.children[1].textContent,'毎日');const fixedItem=fixed.children[2].children[0],fixedSelect=fixedItem.children[0].children[1];assert.equal(fixedItem.children[1].children[0].textContent,'次：26-12-28(月) 11:30');assert.equal(fixedItem.children[1].children[1].children[1].textContent,'0');assert.equal(fixedSelect.value,'new');fixedSelect.value='over';await fixedSelect.events.change();assert.equal(fixedHistory[0].status,'over');assert.equal(tasks.find(t=>t.taskID===6).status,'doing');assert.ok(elements.tiles.children[2].children[2].children[0].classList.contains('home-task-done'));assert.equal(elements.tiles.children[2].children[2].children[0].children[0].children[1].disabled,true);
   assert.equal(elements.tiles.children[3].children[1].children.length,1);assert.equal(elements.tiles.children[3].children[1].children[0].children[0].children[1].value,'over');assert.equal(elements.tiles.children[3].children[1].children[0].children[1].children[0].textContent,'毎日_次：26-12-28(月) 11:30');
   assert.equal(elements.homeTitle.textContent,'父26-12-28(月)');assert.equal(elements.homeUserFilter.children.length,3);elements.homeUserFilter.value='2';await elements.homeUserFilter.events.change();assert.equal(elements.tiles.children[1].children[1].children.length,1);assert.equal(elements.tiles.children[1].children[1].children[0].children[0].children[0].textContent,'母：予約');assert.equal(elements.tiles.children[3].children[1].textContent,'対象はありません。');
-  assert.equal(elements.viewOffline.disabled,true);
-  let finishOldCheck;window.OfflineStore.hasHome=()=>new Promise(resolve=>{finishOldCheck=resolve;});const oldCheck=windowEvents.pageshow();
-  await elements.saveOffline.events.click();assert.equal(elements.viewOffline.disabled,false);finishOldCheck(false);await oldCheck;assert.equal(elements.viewOffline.disabled,false);
-  window.OfflineStore.hasHome=async()=>offlineSnapshots.length>0;
-  assert.equal(offlineSnapshots[0].scope,'母');assert.equal(offlineSnapshots[0].home.today,'2026-12-28');assert.equal(offlineSnapshots[0].home.tiles[0].tileName,'重要一覧');assert.deepEqual(Array.from(offlineSnapshots[0].tasks,row=>row.taskID),[2]);assert.equal(offlineSnapshots[0].tasks[0].photoPath,undefined);assert.equal(offlineSnapshots[0].problems.length,0);assert.match(elements.offlineSaveStatus.textContent,/保存しました：母/);
   elements.homeUserFilter.value='';await elements.homeUserFilter.events.change();assert.equal(elements.tiles.children[1].children[1].children.length,3);
-  await elements.saveOffline.events.click();assert.deepEqual(Array.from(offlineSnapshots[1].tasks,row=>row.taskID),[1,2,3,4,6]);assert.ok(offlineSnapshots[1].tasks.every(row=>row.photoPath===undefined));assert.equal(offlineSnapshots[1].problems.length,0);
 });
